@@ -95,14 +95,17 @@ async def triage(photo: UploadFile = File(...), q_itch: Optional[str] = Form(Non
     answers = dict(zip(ANSWERS, [q_itch, q_grew, q_hurt, q_changed, q_bleed, q_elevation]))
     person = {k: v for k, v in (("sex", parse_sex(sex)), ("age", parse_age(age))) if v is not None}
     suffix = Path(photo.filename or "photo.jpg").suffix or ".jpg"
-    with tempfile.NamedTemporaryFile(suffix=suffix) as tmp:
+    with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
         tmp.write(await photo.read())
-        tmp.flush()
-        row = {"image_path": tmp.name, **{k: parse_answer(v) for k, v in answers.items()}, **person}
+        tmp_path = tmp.name
+    try:
+        row = {"image_path": tmp_path, **{k: parse_answer(v) for k, v in answers.items()}, **person}
         try:
             out = model.predict(pd.DataFrame([row])).iloc[0]
         except Exception as exc:                       # unreadable image, etc.
             raise HTTPException(400, f"could not score the photo: {exc}") from exc
+    finally:
+        os.remove(tmp_path)
     return {"triage": str(out["triage"]), "urgent": bool(out["urgent"]),
             "probabilities": {k[2:]: round(float(out[k]), 4) for k in out.index if k.startswith("p_")},
             "urgent_threshold": round(float(out["tau"]), 4) if "tau" in out.index else None,
