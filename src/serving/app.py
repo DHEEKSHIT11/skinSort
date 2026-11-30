@@ -22,6 +22,7 @@ from typing import Any, Dict, Optional
 import numpy as np
 import pandas as pd
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from src.serving.queue_routes import add_queue_routes
 
 ANSWERS = ["q_itch", "q_grew", "q_hurt", "q_changed", "q_bleed", "q_elevation"]
 YES, NO = {"yes", "y", "1", "true"}, {"no", "n", "0", "false"}
@@ -110,3 +111,6 @@ async def triage(photo: UploadFile = File(...), q_itch: Optional[str] = Form(Non
             "probabilities": {k[2:]: round(float(out[k]), 4) for k in out.index if k.startswith("p_")},
             "urgent_threshold": round(float(out["tau"]), 4) if "tau" in out.index else None,
             "unanswered": [k for k, v in row.items() if k in ANSWERS and np.isnan(v)]}
+
+
+add_queue_routes(app, triage)

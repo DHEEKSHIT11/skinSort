@@ -1,0 +1,11 @@
+# Review-queue ranking (used by src/queue/ranker.py).
+# score = base[tier] + urgent_weight * p_urgent + aging_per_day * days_waiting
+# Starting values only: they are tuned in the clinic simulation.
+
+base:
+  urgent: 100
+  priority: 50
+  routine: 0
+
+urgent_weight: 30     # how much a higher P(urgent) lifts a case inside its tier
+aging_per_day: 2.0    # points a waiting case gains each day, so old cases rise
