@@ -2,20 +2,40 @@
 
 The patient side never gets a score, a tier or a position in the line.
 """
+import io
 import os
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+from PIL import Image
 from pydantic import BaseModel
 
 from src.queue.ranker import Case, QueueConfig, days_waiting, rank, score
 from src.queue.store import CaseStore
 
+MAX_PHOTO_BYTES = 10 * 1024 * 1024
+PHOTO_FORMATS = {"JPEG": ".jpg", "PNG": ".png"}
+
 
 class Decision(BaseModel):
     final_tier: str
+
+
+def photo_extension(data: bytes) -> str:
+    """File extension for a real JPEG or PNG; anything else is rejected."""
+    try:
+        with Image.open(io.BytesIO(data)) as img:
+            img.verify()
+            image_format = img.format
+    except Exception:
+        raise HTTPException(400, "could not read the photo") from None
+    if image_format not in PHOTO_FORMATS:
+        raise HTTPException(415, "photo must be a JPEG or PNG")
+    return PHOTO_FORMATS[image_format]
 
 
 def add_queue_routes(app: FastAPI, score_photo: Callable[..., Awaitable[Dict[str, Any]]]) -> None:
@@ -31,22 +51,40 @@ def add_queue_routes(app: FastAPI, score_photo: Callable[..., Awaitable[Dict[str
             app.state.queue_config = QueueConfig.load()
         return app.state.queue_config
 
+    def photos_dir() -> Path:
+        return Path(os.environ.get("QUEUE_PHOTOS", "queue_photos"))
+
     @app.post("/cases", status_code=201)
     async def submit_case(photo: UploadFile = File(...), q_itch: Optional[str] = Form(None),
                           q_grew: Optional[str] = Form(None), q_hurt: Optional[str] = Form(None),
                           q_changed: Optional[str] = Form(None), q_bleed: Optional[str] = Form(None),
                           q_elevation: Optional[str] = Form(None), sex: Optional[str] = Form(None),
                           age: Optional[str] = Form(None)) -> Dict[str, str]:
+        data = await photo.read()
+        if len(data) > MAX_PHOTO_BYTES:
+            raise HTTPException(413, "photo is too large (limit 10 MB)")
+        extension = photo_extension(data)
+        await photo.seek(0)                 # the scorer reads the photo again
         try:
             result = await score_photo(photo=photo, q_itch=q_itch, q_grew=q_grew, q_hurt=q_hurt, q_changed=q_changed,
                                        q_bleed=q_bleed, q_elevation=q_elevation, sex=sex, age=age)
             tier, p_urgent, scored_by = result["triage"], result["probabilities"]["urgent"], "model"
         except HTTPException as exc:
-            if exc.status_code != 503:      # a bad photo or answer is the patient's to fix
+            if exc.status_code != 503:      # a bad answer is the patient's to fix
                 raise
             tier, p_urgent, scored_by = "priority", 0.0, "fallback"   # model down: first come, first served
         case_id = uuid.uuid4().hex[:12]
-        store().add_case(Case(case_id, tier, p_urgent, datetime.now(timezone.utc)), scored_by)
+        photo_file = f"{case_id}{extension}"        # built by us, never from the uploaded filename
+        details = {k: v for k, v in {"q_itch": q_itch, "q_grew": q_grew, "q_hurt": q_hurt, "q_changed": q_changed,
+                                     "q_bleed": q_bleed, "q_elevation": q_elevation, "sex": sex, "age": age}.items()
+                   if v not in (None, "")}
+        photos_dir().mkdir(parents=True, exist_ok=True)
+        (photos_dir() / photo_file).write_bytes(data)
+        try:
+            store().add_case(Case(case_id, tier, p_urgent, datetime.now(timezone.utc)), scored_by, details, photo_file)
+        except Exception:
+            (photos_dir() / photo_file).unlink(missing_ok=True)
+            raise
         return {"case_id": case_id, "status": "received"}
 
     @app.get("/queue")
@@ -59,6 +97,24 @@ def add_queue_routes(app: FastAPI, score_photo: Callable[..., Awaitable[Dict[str
                            "p_urgent": round(c.p_urgent, 4), "score": round(score(c, cfg, now), 2),
                            "days_waiting": round(days_waiting(c, now), 2), "submitted_at": c.submitted_at.isoformat()}
                           for i, c in enumerate(ranked)]}
+
+    @app.get("/cases/{case_id}")
+    def get_case(case_id: str) -> Dict[str, Any]:
+        found = store().get_case(case_id)
+        if found is None:
+            raise HTTPException(404, f"no case {case_id}")
+        return {"case_id": found["case_id"], "status": found["status"], "tier": found["tier"],
+                "p_urgent": found["p_urgent"], "scored_by": found["scored_by"],
+                "submitted_at": found["submitted_at"], "details": found["details"],
+                "photo_url": f"/cases/{case_id}/photo"}
+
+    @app.get("/cases/{case_id}/photo")
+    def get_photo(case_id: str):
+        found = store().get_case(case_id)
+        path = photos_dir() / found["photo_file"] if found and found["photo_file"] else None
+        if path is None or not path.is_file():
+            raise HTTPException(404, "no photo for this case")
+        return FileResponse(path)
 
     @app.post("/cases/{case_id}/decision")
     def decide(case_id: str, decision: Decision) -> Dict[str, Any]:

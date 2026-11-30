@@ -101,3 +101,59 @@ def test_real_api_falls_back_when_no_model_is_loaded(tmp_path, monkeypatch):
     assert client.post("/cases", files=PHOTO).status_code == 201
     [case] = client.get("/queue").json()["cases"]
     assert case["tier"] == "priority" and case["p_urgent"] == 0.0
+
+
+def test_doctor_can_open_a_case_with_its_answers_and_photo(tmp_path):
+    client = make_client(URGENT)
+    answers = {"q_itch": "yes", "q_changed": "no", "q_bleed": "", "sex": "female", "age": "62"}
+    case_id = client.post("/cases", files=PHOTO, data=answers).json()["case_id"]
+    opened = client.get(f"/cases/{case_id}").json()
+    assert opened["details"] == {"q_itch": "yes", "q_changed": "no", "sex": "female", "age": "62"}
+    assert opened["tier"] == "urgent" and opened["p_urgent"] == 0.4 and opened["status"] == "open"
+    assert opened["photo_url"] == f"/cases/{case_id}/photo"
+    photo = client.get(opened["photo_url"])
+    assert photo.status_code == 200 and photo.content == PHOTO["photo"][1]
+    assert (tmp_path / "queue_photos" / f"{case_id}.jpg").is_file()
+
+
+def test_unknown_case_has_no_page_or_photo():
+    client = make_client()
+    assert client.get("/cases/nope").status_code == 404
+    assert client.get("/cases/nope/photo").status_code == 404
+
+
+def test_files_that_are_not_jpeg_or_png_are_rejected_and_not_saved(tmp_path):
+    client = make_client()
+    junk = {"photo": ("a.jpg", b"this is not an image", "image/jpeg")}
+    assert client.post("/cases", files=junk).status_code == 400
+    gif = io.BytesIO()
+    Image.new("RGB", (10, 10)).save(gif, format="GIF")
+    assert client.post("/cases", files={"photo": ("a.gif", gif.getvalue(), "image/gif")}).status_code == 415
+    assert client.get("/queue").json()["open_cases"] == 0
+    assert not (tmp_path / "queue_photos").exists()
+
+
+def test_a_photo_over_the_size_limit_is_rejected(monkeypatch):
+    monkeypatch.setattr("src.serving.queue_routes.MAX_PHOTO_BYTES", 100)
+    assert make_client().post("/cases", files=PHOTO).status_code == 413
+
+
+def test_png_is_accepted_and_saved_with_a_png_name(tmp_path):
+    png = io.BytesIO()
+    Image.new("RGB", (20, 20), "white").save(png, format="PNG")
+    client = make_client(ROUTINE)
+    case_id = client.post("/cases", files={"photo": ("x.png", png.getvalue(), "image/png")}).json()["case_id"]
+    assert (tmp_path / "queue_photos" / f"{case_id}.png").is_file()
+
+
+def test_a_case_rejected_by_the_scorer_saves_no_photo(tmp_path):
+    client = make_client(HTTPException(422, "answer must be yes/no"))
+    assert client.post("/cases", files=PHOTO, data={"q_itch": "maybe"}).status_code == 422
+    assert not (tmp_path / "queue_photos").exists()
+
+
+def test_the_uploaded_filename_is_never_used(tmp_path):
+    client = make_client(ROUTINE)
+    evil = {"photo": ("../../evil.jpg", PHOTO["photo"][1], "image/jpeg")}
+    case_id = client.post("/cases", files=evil).json()["case_id"]
+    assert [p.name for p in (tmp_path / "queue_photos").iterdir()] == [f"{case_id}.jpg"]

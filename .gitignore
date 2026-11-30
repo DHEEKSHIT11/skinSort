@@ -62,3 +62,4 @@ models/triage_model/
 
 # local review-queue database
 queue.db
+queue_photos/
