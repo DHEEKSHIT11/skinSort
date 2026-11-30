@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from PIL import Image
 from pydantic import BaseModel
 
@@ -87,6 +87,10 @@ def add_queue_routes(app: FastAPI, score_photo: Callable[..., Awaitable[Dict[str
             raise
         return {"case_id": case_id, "status": "received"}
 
+    @app.get("/metrics", response_class=PlainTextResponse)
+    def metrics() -> str:
+        return render_metrics(store().stats(datetime.now(timezone.utc)))
+
     @app.get("/queue")
     def get_queue() -> Dict[str, Any]:
         now = datetime.now(timezone.utc)
@@ -124,3 +128,27 @@ def add_queue_routes(app: FastAPI, score_photo: Callable[..., Awaitable[Dict[str
             raise HTTPException(404, f"no case {case_id}") from None
         except ValueError as exc:
             raise HTTPException(409 if "closed" in str(exc) else 422, str(exc)) from exc
+
+
+def render_metrics(stats: Dict[str, Any]) -> str:
+    """Prometheus text format, written by hand: a handful of lines, no extra library."""
+    lines = []
+
+    def metric(name, kind, help_text, samples):
+        lines.append(f"# HELP {name} {help_text}")
+        lines.append(f"# TYPE {name} {kind}")
+        lines.extend(f"{name}{labels} {value}" for labels, value in samples)
+
+    metric("skinsort_cases_received_total", "counter", "Cases received.", [("", stats["received"])])
+    metric("skinsort_cases_scored_total", "counter", "Cases by who scored them (model or fallback).",
+           [(f'{{scorer="{s}"}}', stats["scored_by"].get(s, 0)) for s in ("model", "fallback")])
+    metric("skinsort_queue_open_cases", "gauge", "Open cases waiting for review, by tier.",
+           [(f'{{tier="{t}"}}', n) for t, n in stats["open_by_tier"].items()])
+    metric("skinsort_queue_oldest_open_days", "gauge", "Days the longest-waiting open case has waited.",
+           [("", round(stats["oldest_open_days"], 3))])
+    metric("skinsort_decisions_total", "counter", "Dermatologist decisions recorded.",
+           [("", stats["decisions"])])
+    if stats["override_rate"] is not None:
+        metric("skinsort_override_rate", "gauge", "Share of decisions that changed the model's tier.",
+               [("", round(stats["override_rate"], 4))])
+    return "\n".join(lines) + "\n"

@@ -82,8 +82,13 @@ def parse_age(value: Optional[str]) -> Optional[float]:
 
 @app.get("/health")
 def health() -> Dict[str, Any]:
-    get_model()
-    return {"status": "ok", "model": _state.get("info", {})}
+    # The app is alive even when the model is missing; say so instead of failing.
+    try:
+        get_model()
+    except Exception:
+        pass
+    return {"status": "ok", "model_loaded": "model" in _state,
+            "model": _state.get("info", {})}
 
 
 @app.post("/triage")

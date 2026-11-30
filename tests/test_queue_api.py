@@ -1,4 +1,5 @@
 """API tests for the review-queue endpoints (src/serving/queue_routes.py)."""
+import time
 import io
 
 import numpy as np
@@ -87,6 +88,7 @@ def test_a_bad_photo_is_rejected_and_nothing_is_saved():
 def test_model_down_still_saves_cases_first_come_first_served():
     client = make_client(HTTPException(503, "no model"), HTTPException(503, "no model"))
     first = client.post("/cases", files=PHOTO).json()["case_id"]
+    time.sleep(0.05)  # distinct timestamps: the Windows clock can tick coarsely
     second = client.post("/cases", files=PHOTO).json()["case_id"]
     cases = client.get("/queue").json()["cases"]
     assert [c["case_id"] for c in cases] == [first, second]
