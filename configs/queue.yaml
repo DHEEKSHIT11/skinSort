@@ -8,4 +8,4 @@ base:
   routine: 0
 
 urgent_weight: 30     # how much a higher P(urgent) lifts a case inside its tier
-aging_per_day: 2.0    # points a waiting case gains each day, so old cases rise
+aging_per_day: 12.0    # points a waiting case gains each day, so old cases rise
