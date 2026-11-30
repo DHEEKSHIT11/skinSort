@@ -1,4 +1,5 @@
 """SQLite storage for the review queue: cases waiting for a dermatologist, and their decisions."""
+import json
 import sqlite3
 import threading
 from datetime import datetime, timezone
@@ -13,7 +14,9 @@ CREATE TABLE IF NOT EXISTS cases (
     p_urgent     REAL NOT NULL,
     submitted_at TEXT NOT NULL,
     scored_by    TEXT NOT NULL DEFAULT 'model',
-    status       TEXT NOT NULL DEFAULT 'open'
+    status       TEXT NOT NULL DEFAULT 'open',
+    details      TEXT NOT NULL DEFAULT '{}',
+    photo_file   TEXT
 );
 CREATE TABLE IF NOT EXISTS decisions (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -42,14 +45,27 @@ class CaseStore:
         with self._lock, self._db:
             self._db.executescript(SCHEMA)
 
-    def add_case(self, case: Case, scored_by: str = "model") -> None:
+    def add_case(self, case: Case, scored_by: str = "model", details: Optional[Dict[str, Any]] = None,
+                 photo_file: Optional[str] = None) -> None:
+        """details = the patient's answers, sex and age; photo_file = the name of the saved photo."""
         try:
             with self._lock, self._db:
                 self._db.execute(
-                    "INSERT INTO cases (case_id, tier, p_urgent, submitted_at, scored_by) VALUES (?, ?, ?, ?, ?)",
-                    (case.case_id, case.tier, case.p_urgent, _iso(case.submitted_at), scored_by))
+                    "INSERT INTO cases (case_id, tier, p_urgent, submitted_at, scored_by, details, photo_file) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (case.case_id, case.tier, case.p_urgent, _iso(case.submitted_at), scored_by,
+                     json.dumps(details or {}), photo_file))
         except sqlite3.IntegrityError as exc:
             raise ValueError(f"case {case.case_id} already exists") from exc
+
+    def get_case(self, case_id: str) -> Optional[Dict[str, Any]]:
+        with self._lock:
+            row = self._db.execute("SELECT * FROM cases WHERE case_id = ?", (case_id,)).fetchone()
+        if row is None:
+            return None
+        found = dict(row)
+        found["details"] = json.loads(found["details"])
+        return found
 
     def open_cases(self) -> List[Case]:
         with self._lock:
