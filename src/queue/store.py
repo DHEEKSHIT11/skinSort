@@ -96,3 +96,21 @@ class CaseStore:
         with self._lock:
             row = self._db.execute("SELECT COUNT(*) AS n, SUM(1 - agreed) AS changed FROM decisions").fetchone()
         return None if row["n"] == 0 else row["changed"] / row["n"]
+
+    def stats(self, now: datetime) -> Dict[str, Any]:
+        """Numbers for /metrics: totals, who scored them, the open queue and decisions."""
+        from src.queue.ranker import TIERS, days_waiting
+        with self._lock:
+            by_scorer = {r["scored_by"]: r["n"] for r in self._db.execute(
+                "SELECT scored_by, COUNT(*) AS n FROM cases GROUP BY scored_by")}
+            decisions = self._db.execute("SELECT COUNT(*) AS n FROM decisions").fetchone()["n"]
+        open_cases = self.open_cases()
+        waits = [days_waiting(c, now) for c in open_cases]
+        return {
+            "received": sum(by_scorer.values()),
+            "scored_by": by_scorer,
+            "open_by_tier": {t: sum(1 for c in open_cases if c.tier == t) for t in TIERS},
+            "oldest_open_days": max(waits) if waits else 0.0,
+            "decisions": decisions,
+            "override_rate": self.override_rate(),
+        }
