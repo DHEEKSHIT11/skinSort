@@ -59,3 +59,6 @@ optuna*.db
 mlflow.db
 # exported Production model for the serving image (made by registry export)
 models/triage_model/
+
+# local review-queue database
+queue.db
