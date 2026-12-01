@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkinSort - dermatologist login</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 22rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.5; }
+  h1 { font-size: 1.5rem; }
+  label { display: block; margin: 0.8rem 0; }
+  input { width: 100%; font-size: 1rem; padding: 0.4rem; box-sizing: border-box; }
+  button { font-size: 1rem; padding: 0.6rem 1.2rem; }
+  #message { margin-top: 1rem; padding: 0.6rem; border-radius: 6px; background: #fdecea; display: none; }
+</style>
+</head>
+<body>
+<h1>Dermatologist login</h1>
+<form id="form">
+  <label>Username <input name="username" autocomplete="username" required></label>
+  <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+  <button type="submit">Log in</button>
+</form>
+<div id="message"></div>
+<script>
+var message = document.getElementById("message");
+document.getElementById("form").addEventListener("submit", function (event) {
+  event.preventDefault();
+  fetch("/login", { method: "POST", body: new FormData(event.target) })
+    .then(function (response) {
+      if (response.ok) { window.location = "/review"; return; }
+      message.textContent = response.status === 401 ? "Wrong username or password."
+                                                    : "Could not log in. Please try again.";
+      message.style.display = "block";
+    })
+    .catch(function () {
+      message.textContent = "Could not reach the service.";
+      message.style.display = "block";
+    });
+});
+</script>
+</body>
+</html>
