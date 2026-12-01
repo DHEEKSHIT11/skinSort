@@ -11,3 +11,7 @@ def add_web_routes(app: FastAPI) -> None:
     @app.get("/submit", include_in_schema=False)
     def patient_page() -> FileResponse:
         return FileResponse(WEB_DIR / "patient.html", media_type="text/html")
+
+    @app.get("/review", include_in_schema=False)
+    def review_page() -> FileResponse:
+        return FileResponse(WEB_DIR / "review.html", media_type="text/html")
