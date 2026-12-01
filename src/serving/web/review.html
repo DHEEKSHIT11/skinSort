@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkinSort - review queue</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+  header { display: flex; justify-content: space-between; align-items: center; }
+  h1 { font-size: 1.5rem; margin: 0; }
+  .card { display: flex; gap: 1rem; border: 1px solid #ccc; border-radius: 8px; padding: 0.8rem; margin: 0.8rem 0; }
+  .card img { width: 9rem; height: 9rem; object-fit: cover; border-radius: 6px; background: #eee; }
+  .info { flex: 1; }
+  .badge { display: inline-block; padding: 0 0.6rem; border-radius: 10px; font-weight: 600; }
+  .urgent { background: #fdecea; } .priority { background: #fff4e0; } .routine { background: #e6f4ea; }
+  .small { color: #555; font-size: 0.9rem; }
+  button { font-size: 0.9rem; padding: 0.4rem 0.8rem; margin: 0.3rem 0.3rem 0 0; cursor: pointer; }
+  button.agree { font-weight: 600; }
+  #message { margin: 0.8rem 0; padding: 0.6rem; border-radius: 6px; background: #fdecea; display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Review queue <span id="count" class="small"></span></h1>
+  <button id="refresh">Refresh</button>
+</header>
+<p class="small">Cases are listed in the order to review them. Press the first button to agree with the
+tier shown, or change it. Your choice is recorded and the case leaves the queue.</p>
+<div id="message"></div>
+<div id="list"></div>
+
+<script>
+var TIERS = ["routine", "priority", "urgent"];
+var list = document.getElementById("list");
+var message = document.getElementById("message");
+
+function warn(text) {
+  message.textContent = text;
+  message.style.display = text ? "block" : "none";
+}
+
+function el(tag, text, className) {
+  var node = document.createElement(tag);
+  if (text !== undefined) { node.textContent = text; }
+  if (className) { node.className = className; }
+  return node;
+}
+
+function decide(caseId, finalTier) {
+  fetch("/cases/" + encodeURIComponent(caseId) + "/decision", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ final_tier: finalTier })
+  }).then(function (response) {
+    if (response.status === 409) { warn("That case was already decided."); }
+    else if (!response.ok) { warn("Could not save the decision. Please try again."); }
+    else { warn(""); }
+    load();
+  }).catch(function () { warn("Could not reach the service."); });
+}
+
+function card(c) {
+  var box = el("div", undefined, "card");
+  var img = document.createElement("img");
+  img.alt = "Photo for case " + c.case_id;
+  img.src = "/cases/" + encodeURIComponent(c.case_id) + "/photo";
+  box.appendChild(img);
+
+  var info = el("div", undefined, "info");
+  var title = el("div");
+  title.appendChild(el("strong", "#" + c.position + "  "));
+  title.appendChild(el("span", c.tier, "badge " + c.tier));
+  info.appendChild(title);
+  info.appendChild(el("div", "P(urgent) " + Math.round(c.p_urgent * 100) + "%  |  waiting " +
+                      c.days_waiting.toFixed(1) + " days  |  case " + c.case_id, "small"));
+
+  var agree = el("button", "Agree: " + c.tier, "agree");
+  agree.onclick = function () { decide(c.case_id, c.tier); };
+  info.appendChild(agree);
+  TIERS.forEach(function (tier) {
+    if (tier === c.tier) { return; }
+    var change = el("button", "Change to " + tier);
+    change.onclick = function () { decide(c.case_id, tier); };
+    info.appendChild(change);
+  });
+  box.appendChild(info);
+  return box;
+}
+
+function load() {
+  fetch("/queue").then(function (response) { return response.json(); }).then(function (data) {
+    list.textContent = "";
+    document.getElementById("count").textContent = "(" + data.open_cases + " open)";
+    if (data.cases.length === 0) { list.appendChild(el("p", "No cases waiting.")); }
+    data.cases.forEach(function (c) { list.appendChild(card(c)); });
+  }).catch(function () { warn("Could not load the queue."); });
+}
+
+document.getElementById("refresh").onclick = load;
+load();
+</script>
+</body>
+</html>

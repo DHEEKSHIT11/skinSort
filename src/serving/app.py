@@ -23,6 +23,7 @@ import numpy as np
 import pandas as pd
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from src.serving.queue_routes import add_queue_routes
+from src.serving.web_routes import add_web_routes
 
 ANSWERS = ["q_itch", "q_grew", "q_hurt", "q_changed", "q_bleed", "q_elevation"]
 YES, NO = {"yes", "y", "1", "true"}, {"no", "n", "0", "false"}
@@ -119,3 +120,4 @@ async def triage(photo: UploadFile = File(...), q_itch: Optional[str] = Form(Non
 
 
 add_queue_routes(app, triage)
+add_web_routes(app)

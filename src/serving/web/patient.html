@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkinSort - send a photo</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 34rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+  h1 { font-size: 1.5rem; }
+  fieldset { border: 1px solid #ccc; border-radius: 6px; margin: 0.8rem 0; }
+  label.opt { margin-right: 1rem; }
+  button { font-size: 1rem; padding: 0.6rem 1.2rem; }
+  .note { color: #555; font-size: 0.9rem; }
+  #message { margin-top: 1rem; padding: 0.8rem; border-radius: 6px; display: none; }
+  .ok { background: #e6f4ea; } .bad { background: #fdecea; }
+</style>
+</head>
+<body>
+<h1>Send a photo of your skin concern</h1>
+<p class="note">This is not a diagnosis. A dermatologist will look at every photo. You will not
+see a score or a result here.</p>
+
+<form id="form">
+  <fieldset>
+    <legend>Photo (JPEG or PNG, up to 10 MB)</legend>
+    <input type="file" name="photo" accept="image/jpeg,image/png" capture="environment" required>
+  </fieldset>
+
+  <div id="questions"></div>
+
+  <fieldset>
+    <legend>About you (optional)</legend>
+    <label>Sex
+      <select name="sex">
+        <option value="">Prefer not to say</option>
+        <option value="female">Female</option>
+        <option value="male">Male</option>
+      </select>
+    </label>
+    <label>Age (years) <input type="number" name="age" min="0" max="120" style="width:5rem"></label>
+  </fieldset>
+
+  <button type="submit" id="send">Send</button>
+</form>
+
+<div id="message"></div>
+
+<script>
+var QUESTIONS = [
+  ["q_itch", "Does it itch?"],
+  ["q_grew", "Has it grown?"],
+  ["q_hurt", "Does it hurt?"],
+  ["q_changed", "Has its color or shape changed?"],
+  ["q_bleed", "Has it bled?"],
+  ["q_elevation", "Is it raised above the skin?"]
+];
+var box = document.getElementById("questions");
+QUESTIONS.forEach(function (q) {
+  var f = document.createElement("fieldset");
+  f.innerHTML = "<legend>" + q[1] + "</legend>" +
+    '<label class="opt"><input type="radio" name="' + q[0] + '" value="yes"> Yes</label>' +
+    '<label class="opt"><input type="radio" name="' + q[0] + '" value="no"> No</label>' +
+    '<label class="opt"><input type="radio" name="' + q[0] + '" value="" checked> Not sure</label>';
+  box.appendChild(f);
+});
+
+var MAX_BYTES = 10 * 1024 * 1024;
+var message = document.getElementById("message");
+function show(text, good) {
+  message.textContent = text;
+  message.className = good ? "ok" : "bad";
+  message.style.display = "block";
+}
+
+document.getElementById("form").addEventListener("submit", function (event) {
+  event.preventDefault();
+  var form = event.target;
+  var photo = form.photo.files[0];
+  if (photo && photo.size > MAX_BYTES) { show("That photo is larger than 10 MB. Please choose a smaller one.", false); return; }
+  var button = document.getElementById("send");
+  button.disabled = true;
+  fetch("/cases", { method: "POST", body: new FormData(form) })
+    .then(function (response) {
+      return response.json().then(function (body) { return { ok: response.ok, status: response.status, body: body }; });
+    })
+    .then(function (r) {
+      if (r.ok) {
+        form.reset();
+        show("Thank you. Your photo was received. Reference: " + r.body.case_id +
+             ". A dermatologist will review it.", true);
+      } else if (r.status === 415) {
+        show("Please send a JPEG or PNG photo.", false);
+      } else if (r.status === 413) {
+        show("That photo is too large. Please choose one under 10 MB.", false);
+      } else {
+        show("We could not read that photo. Please try another one.", false);
+      }
+    })
+    .catch(function () { show("Could not reach the service. Please try again.", false); })
+    .then(function () { button.disabled = false; });
+});
+</script>
+</body>
+</html>
