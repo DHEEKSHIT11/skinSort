@@ -1,0 +1,44 @@
+"""Dermatologist login: one account from environment variables, sessions kept in memory."""
+import hmac
+import os
+import secrets
+import time
+from typing import Dict, Optional
+
+from fastapi import Cookie, HTTPException
+
+COOKIE = "skinsort_session"
+SESSION_SECONDS = 8 * 60 * 60
+_sessions: Dict[str, float] = {}      # token -> time it expires
+
+
+def credentials_ok(username: str, password: str) -> bool:
+    """True only if both env vars are set and both values match (compared in constant time)."""
+    want_user = os.environ.get("DOCTOR_USER", "")
+    want_pass = os.environ.get("DOCTOR_PASSWORD", "")
+    if not want_user or not want_pass:
+        return False
+    user_ok = hmac.compare_digest(username.encode(), want_user.encode())
+    pass_ok = hmac.compare_digest(password.encode(), want_pass.encode())
+    return user_ok and pass_ok
+
+
+def new_session(now: Optional[float] = None) -> str:
+    token = secrets.token_urlsafe(32)
+    _sessions[token] = (time.time() if now is None else now) + SESSION_SECONDS
+    return token
+
+
+def end_session(token: Optional[str]) -> None:
+    _sessions.pop(token or "", None)
+
+
+def is_valid(token: Optional[str], now: Optional[float] = None) -> bool:
+    expires = _sessions.get(token or "")
+    return expires is not None and (time.time() if now is None else now) < expires
+
+
+def require_doctor(token: Optional[str] = Cookie(None, alias=COOKIE)) -> None:
+    """FastAPI dependency: add it to a route to make it dermatologist-only."""
+    if not is_valid(token):
+        raise HTTPException(401, "login required")

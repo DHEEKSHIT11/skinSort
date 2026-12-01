@@ -9,13 +9,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, Optional
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, PlainTextResponse
 from PIL import Image
 from pydantic import BaseModel
 
 from src.queue.ranker import Case, QueueConfig, days_waiting, rank, score
 from src.queue.store import CaseStore
+from src.serving.auth import require_doctor
 
 MAX_PHOTO_BYTES = 10 * 1024 * 1024
 PHOTO_FORMATS = {"JPEG": ".jpg", "PNG": ".png"}
@@ -91,7 +92,7 @@ def add_queue_routes(app: FastAPI, score_photo: Callable[..., Awaitable[Dict[str
     def metrics() -> str:
         return render_metrics(store().stats(datetime.now(timezone.utc)))
 
-    @app.get("/queue")
+    @app.get("/queue", dependencies=[Depends(require_doctor)])
     def get_queue() -> Dict[str, Any]:
         now = datetime.now(timezone.utc)
         cfg = config()
@@ -102,7 +103,7 @@ def add_queue_routes(app: FastAPI, score_photo: Callable[..., Awaitable[Dict[str
                            "days_waiting": round(days_waiting(c, now), 2), "submitted_at": c.submitted_at.isoformat()}
                           for i, c in enumerate(ranked)]}
 
-    @app.get("/cases/{case_id}")
+    @app.get("/cases/{case_id}", dependencies=[Depends(require_doctor)])
     def get_case(case_id: str) -> Dict[str, Any]:
         found = store().get_case(case_id)
         if found is None:
@@ -112,7 +113,7 @@ def add_queue_routes(app: FastAPI, score_photo: Callable[..., Awaitable[Dict[str
                 "submitted_at": found["submitted_at"], "details": found["details"],
                 "photo_url": f"/cases/{case_id}/photo"}
 
-    @app.get("/cases/{case_id}/photo")
+    @app.get("/cases/{case_id}/photo", dependencies=[Depends(require_doctor)])
     def get_photo(case_id: str):
         found = store().get_case(case_id)
         path = photos_dir() / found["photo_file"] if found and found["photo_file"] else None
@@ -120,7 +121,7 @@ def add_queue_routes(app: FastAPI, score_photo: Callable[..., Awaitable[Dict[str
             raise HTTPException(404, "no photo for this case")
         return FileResponse(path)
 
-    @app.post("/cases/{case_id}/decision")
+    @app.post("/cases/{case_id}/decision", dependencies=[Depends(require_doctor)])
     def decide(case_id: str, decision: Decision) -> Dict[str, Any]:
         try:
             return store().decide(case_id, decision.final_tier)

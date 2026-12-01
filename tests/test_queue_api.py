@@ -9,6 +9,7 @@ from PIL import Image
 
 from src.queue.store import CaseStore
 from src.serving import app as serving
+from src.serving.auth import COOKIE, new_session, require_doctor
 from src.serving.queue_routes import add_queue_routes
 
 URGENT = {"triage": "urgent", "probabilities": {"routine": 0.5, "priority": 0.1, "urgent": 0.4}}
@@ -36,6 +37,7 @@ def make_client(*results):
 
     app = FastAPI()
     app.state.queue_store = CaseStore()
+    app.dependency_overrides[require_doctor] = lambda: None   # these tests are not about login
     add_queue_routes(app, fake_score)
     return TestClient(app)
 
@@ -100,6 +102,7 @@ def test_real_api_falls_back_when_no_model_is_loaded(tmp_path, monkeypatch):
     serving._state.clear()
     monkeypatch.setattr(serving.app.state, "queue_store", CaseStore(), raising=False)
     client = TestClient(serving.app)
+    client.cookies.set(COOKIE, new_session())   # the doctor is logged in
     assert client.post("/cases", files=PHOTO).status_code == 201
     [case] = client.get("/queue").json()["cases"]
     assert case["tier"] == "priority" and case["p_urgent"] == 0.0

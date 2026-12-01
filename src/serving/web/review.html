@@ -22,7 +22,7 @@
 <body>
 <header>
   <h1>Review queue <span id="count" class="small"></span></h1>
-  <button id="refresh">Refresh</button>
+  <span><button id="refresh">Refresh</button> <button id="logout">Log out</button></span>
 </header>
 <p class="small">Cases are listed in the order to review them. Press the first button to agree with the
 tier shown, or change it. Your choice is recorded and the case leaves the queue.</p>
@@ -97,6 +97,9 @@ function load() {
 }
 
 document.getElementById("refresh").onclick = load;
+document.getElementById("logout").onclick = function () {
+  fetch("/logout", { method: "POST" }).then(function () { window.location = "/login"; });
+};
 load();
 </script>
 </body>
