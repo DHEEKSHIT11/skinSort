@@ -4,96 +4,177 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SkinSort - review queue</title>
-<style>
-  body { font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
-  header { display: flex; justify-content: space-between; align-items: center; }
-  h1 { font-size: 1.5rem; margin: 0; }
-  .card { display: flex; gap: 1rem; border: 1px solid #ccc; border-radius: 8px; padding: 0.8rem; margin: 0.8rem 0; }
-  .card img { width: 9rem; height: 9rem; object-fit: cover; border-radius: 6px; background: #eee; }
-  .info { flex: 1; }
-  .badge { display: inline-block; padding: 0 0.6rem; border-radius: 10px; font-weight: 600; }
-  .urgent { background: #fdecea; } .priority { background: #fff4e0; } .routine { background: #e6f4ea; }
-  .small { color: #555; font-size: 0.9rem; }
-  button { font-size: 0.9rem; padding: 0.4rem 0.8rem; margin: 0.3rem 0.3rem 0 0; cursor: pointer; }
-  button.agree { font-weight: 600; }
-  #message { margin: 0.8rem 0; padding: 0.6rem; border-radius: 6px; background: #fdecea; display: none; }
-</style>
+<link rel="stylesheet" href="/assets/skinsort.css">
 </head>
 <body>
-<header>
-  <h1>Review queue <span id="count" class="small"></span></h1>
-  <span><button id="refresh">Refresh</button> <button id="logout">Log out</button></span>
-</header>
-<p class="small">Cases are listed in the order to review them. Press the first button to agree with the
-tier shown, or change it. Your choice is recorded and the case leaves the queue.</p>
-<div id="message"></div>
-<div id="list"></div>
+<header class="topbar"><div class="topbar-inner">
+  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">S</span>SkinSort</a>
+  <div class="topbar-actions">
+    <span class="small muted" id="updated"></span>
+    <button class="btn btn-small" id="refresh" type="button">Refresh</button>
+    <button class="btn btn-small" id="logout" type="button">Log out</button>
+  </div>
+</div></header>
+
+<main class="wide">
+  <h1>Review queue <span id="count" class="muted" style="font-weight:400"></span></h1>
+  <p class="lead">Cases are listed in the order to review them: urgency tier first, then the model’s
+  P(urgent), then waiting time, so nobody is forgotten. Agree with the tier or change it; your
+  decision is recorded and the case leaves the queue.</p>
+
+  <div class="stats" id="stats" aria-label="Queue summary">
+    <div class="stat"><b id="stat-open">–</b><span>Open cases</span><div class="tier-counts" id="stat-tiers"></div></div>
+    <div class="stat"><b id="stat-oldest">–</b><span>Longest wait</span></div>
+    <div class="stat"><b id="stat-override">–</b><span>Doctor override rate</span></div>
+    <div class="stat"><b id="stat-fallback">–</b><span>Cases saved while the model was down</span></div>
+  </div>
+
+  <div id="message" class="status bad" role="alert" hidden></div>
+  <div id="list" aria-live="polite"></div>
+</main>
 
 <script>
-var TIERS = ["routine", "priority", "urgent"];
+var TIERS = ["urgent", "priority", "routine"];
+var ANSWERS = [["q_itch", "Itch"], ["q_grew", "Grown"], ["q_hurt", "Hurts"],
+               ["q_changed", "Changed"], ["q_bleed", "Bled"], ["q_elevation", "Raised"]];
 var list = document.getElementById("list");
 var message = document.getElementById("message");
 
-function warn(text) {
-  message.textContent = text;
-  message.style.display = text ? "block" : "none";
-}
+function warn(text) { message.textContent = text || ""; message.hidden = !text; }
 
 function el(tag, text, className) {
   var node = document.createElement(tag);
-  if (text !== undefined) { node.textContent = text; }
+  if (text !== undefined && text !== null) { node.textContent = text; }
   if (className) { node.className = className; }
   return node;
 }
 
-function decide(caseId, finalTier) {
+function getJSON(url) {
+  return fetch(url).then(function (response) {
+    if (response.status === 401) { window.location = "/login"; throw new Error("login"); }
+    if (!response.ok) { throw new Error(String(response.status)); }
+    return response.json();
+  });
+}
+
+function decide(caseId, finalTier, buttons) {
+  buttons.forEach(function (b) { b.disabled = true; });
   fetch("/cases/" + encodeURIComponent(caseId) + "/decision", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ final_tier: finalTier })
   }).then(function (response) {
-    if (response.status === 409) { warn("That case was already decided."); }
+    if (response.status === 401) { window.location = "/login"; return; }
+    if (response.status === 409) { warn("That case was already decided by someone else."); }
     else if (!response.ok) { warn("Could not save the decision. Please try again."); }
     else { warn(""); }
     load();
-  }).catch(function () { warn("Could not reach the service."); });
+  }).catch(function () {
+    warn("Could not reach the service. Your decision was not saved.");
+    buttons.forEach(function (b) { b.disabled = false; });
+  });
 }
 
-function card(c) {
-  var box = el("div", undefined, "card");
+function days(value) {
+  if (value * 24 < 1) { return "under 1 h"; }
+  if (value < 1) { return Math.round(value * 24) + " h"; }
+  return value.toFixed(1) + " days";
+}
+
+function card(c, detail) {
+  var box = el("article", undefined, "case" + (c.tier === "urgent" ? " is-urgent" : ""));
+  var photoUrl = "/cases/" + encodeURIComponent(c.case_id) + "/photo";
+
+  var photoLink = el("a", undefined, "case-photo");
+  photoLink.href = photoUrl; photoLink.target = "_blank"; photoLink.rel = "noopener";
+  photoLink.title = "Open the full-size photo";
   var img = document.createElement("img");
-  img.alt = "Photo for case " + c.case_id;
-  img.src = "/cases/" + encodeURIComponent(c.case_id) + "/photo";
-  box.appendChild(img);
+  img.alt = "Photo for case " + c.case_id; img.src = photoUrl; img.loading = "lazy";
+  photoLink.appendChild(img);
+  box.appendChild(photoLink);
 
-  var info = el("div", undefined, "info");
-  var title = el("div");
-  title.appendChild(el("strong", "#" + c.position + "  "));
-  title.appendChild(el("span", c.tier, "badge " + c.tier));
-  info.appendChild(title);
-  info.appendChild(el("div", "P(urgent) " + Math.round(c.p_urgent * 100) + "%  |  waiting " +
-                      c.days_waiting.toFixed(1) + " days  |  case " + c.case_id, "small"));
+  var info = el("div");
+  var head = el("div", undefined, "case-head");
+  head.appendChild(el("span", "#" + c.position, "case-pos"));
+  head.appendChild(el("span", c.tier, "badge " + c.tier));
+  if (detail && detail.scored_by === "fallback") {
+    head.appendChild(el("span", "Model was down: queued first come, first served", "badge flag"));
+  }
+  info.appendChild(head);
 
-  var agree = el("button", "Agree: " + c.tier, "agree");
-  agree.onclick = function () { decide(c.case_id, c.tier); };
-  info.appendChild(agree);
+  var submitted = new Date(c.submitted_at);
+  info.appendChild(el("p", "P(urgent) " + Math.round(c.p_urgent * 100) + "%  ·  waiting " + days(c.days_waiting) +
+                      "  ·  sent " + submitted.toLocaleString() + "  ·  case " + c.case_id, "case-meta"));
+
+  var d = (detail && detail.details) || {};
+  var answers = el("ul", undefined, "answers");
+  var unanswered = 0;
+  ANSWERS.forEach(function (a) {
+    var v = (d[a[0]] || "").toLowerCase();
+    if (v === "yes" || v === "no") {
+      var li = el("li"); li.appendChild(el("b", a[1] + ": ")); li.appendChild(document.createTextNode(v === "yes" ? "yes" : "no"));
+      answers.appendChild(li);
+    } else { unanswered += 1; }
+  });
+  if (unanswered) { answers.appendChild(el("li", unanswered + " not answered")); }
+  answers.appendChild(el("li", "Sex: " + (d.sex || "not given")));
+  answers.appendChild(el("li", "Age: " + (d.age ? d.age + " years" : "not given")));
+  info.appendChild(answers);
+
+  var actions = el("div", undefined, "actions");
+  actions.style.marginTop = "0";
+  var buttons = [];
+  var agree = el("button", "Agree: " + c.tier, "btn btn-primary btn-small");
+  agree.type = "button";
+  buttons.push(agree);
+  actions.appendChild(agree);
   TIERS.forEach(function (tier) {
     if (tier === c.tier) { return; }
-    var change = el("button", "Change to " + tier);
-    change.onclick = function () { decide(c.case_id, tier); };
-    info.appendChild(change);
+    var change = el("button", "Change to " + tier, "btn btn-small");
+    change.type = "button";
+    buttons.push(change);
+    actions.appendChild(change);
   });
+  agree.onclick = function () { decide(c.case_id, c.tier, buttons); };
+  buttons.slice(1).forEach(function (b) {
+    var tier = b.textContent.replace("Change to ", "");
+    b.onclick = function () { decide(c.case_id, tier, buttons); };
+  });
+  info.appendChild(actions);
   box.appendChild(info);
   return box;
 }
 
+function showStats(s) {
+  var open = TIERS.reduce(function (n, t) { return n + (s.open_by_tier[t] || 0); }, 0);
+  document.getElementById("stat-open").textContent = open;
+  var tiers = document.getElementById("stat-tiers");
+  tiers.textContent = "";
+  TIERS.forEach(function (t) { tiers.appendChild(el("span", (s.open_by_tier[t] || 0) + " " + t, "badge " + t)); });
+  document.getElementById("stat-oldest").textContent = open ? days(s.oldest_open_days) : "–";
+  document.getElementById("stat-override").textContent =
+    s.override_rate === null ? "No decisions yet" : Math.round(s.override_rate * 100) + "% of " + s.decisions;
+  document.getElementById("stat-fallback").textContent = (s.scored_by.fallback || 0) + " of " + s.received;
+}
+
 function load() {
-  fetch("/queue").then(function (response) { return response.json(); }).then(function (data) {
-    list.textContent = "";
+  Promise.all([getJSON("/queue"), getJSON("/queue/stats")]).then(function (results) {
+    var data = results[0];
+    showStats(results[1]);
     document.getElementById("count").textContent = "(" + data.open_cases + " open)";
-    if (data.cases.length === 0) { list.appendChild(el("p", "No cases waiting.")); }
-    data.cases.forEach(function (c) { list.appendChild(card(c)); });
-  }).catch(function () { warn("Could not load the queue."); });
+    document.getElementById("updated").textContent = "Updated " + new Date().toLocaleTimeString();
+    return Promise.all(data.cases.map(function (c) {
+      return getJSON("/cases/" + encodeURIComponent(c.case_id)).catch(function () { return null; });
+    })).then(function (details) {
+      list.textContent = "";
+      if (data.cases.length === 0) {
+        list.appendChild(el("div", "No cases waiting. New cases appear here as patients send them.", "empty"));
+      }
+      data.cases.forEach(function (c, i) { list.appendChild(card(c, details[i])); });
+    });
+  }).catch(function (err) {
+    if (err && err.message !== "login") { warn("Could not load the queue. Check the connection and press Refresh."); }
+  });
 }
 
 document.getElementById("refresh").onclick = load;
@@ -101,6 +182,7 @@ document.getElementById("logout").onclick = function () {
   fetch("/logout", { method: "POST" }).then(function () { window.location = "/login"; });
 };
 load();
+setInterval(load, 60000);
 </script>
 </body>
 </html>

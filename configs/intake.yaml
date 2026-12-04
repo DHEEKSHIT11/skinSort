@@ -1,0 +1,12 @@
+# Photo-quality check on the patient upload page (src/intake/quality.py, POST /photo-check).
+#
+# Limits come from the PAD-UFES-20 phone photos the model learned from, measured by the data
+# pipeline's image_stats step (Oct 2026): shorter side p1 234 px; brightness min 67, p1 89,
+# max 220; contrast p1 9.8; sharpness (variance of the Laplacian on a 512 px copy) p1 9.1,
+# median 76. A photo outside these limits looks unlike almost every phone photo in training,
+# so the patient is asked to retake it. They can still choose to send it.
+min_side_px: 224
+min_brightness: 60
+max_brightness: 235
+min_contrast: 8
+min_sharpness: 10.0

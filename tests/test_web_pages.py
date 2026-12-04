@@ -9,11 +9,29 @@ def client():
     return TestClient(serving.app, follow_redirects=False)
 
 
+def test_home_page_links_to_both_sides():
+    r = client().get("/")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")
+    assert 'href="/submit"' in r.text and 'href="/login"' in r.text
+
+
+def test_stylesheet_is_served():
+    r = client().get("/assets/skinsort.css")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/css")
+
+
 def test_patient_page_is_served():
     r = client().get("/submit")
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("text/html")
     assert "/cases" in r.text and "Send" in r.text
+    # photo checked before sending, answers confirmed before sending
+    assert "/photo-check" in r.text and "Check your answers" in r.text
+
+
+def test_patient_page_never_mentions_a_score_field():
+    r = client().get("/submit")
+    assert "p_urgent" not in r.text and "probabilities" not in r.text
 
 
 def test_login_page_is_served():

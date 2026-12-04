@@ -12,6 +12,14 @@ WEB_DIR = Path(__file__).parent / "web"
 
 
 def add_web_routes(app: FastAPI) -> None:
+    @app.get("/", include_in_schema=False)
+    def home_page() -> FileResponse:
+        return FileResponse(WEB_DIR / "home.html", media_type="text/html")
+
+    @app.get("/assets/skinsort.css", include_in_schema=False)
+    def stylesheet() -> FileResponse:
+        return FileResponse(WEB_DIR / "skinsort.css", media_type="text/css")
+
     @app.get("/submit", include_in_schema=False)
     def patient_page() -> FileResponse:
         return FileResponse(WEB_DIR / "patient.html", media_type="text/html")

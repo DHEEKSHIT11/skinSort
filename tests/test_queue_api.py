@@ -162,3 +162,22 @@ def test_the_uploaded_filename_is_never_used(tmp_path):
     evil = {"photo": ("../../evil.jpg", PHOTO["photo"][1], "image/jpeg")}
     case_id = client.post("/cases", files=evil).json()["case_id"]
     assert [p.name for p in (tmp_path / "queue_photos").iterdir()] == [f"{case_id}.jpg"]
+
+
+def test_queue_stats_summarise_the_queue_for_the_review_page():
+    client = make_client(URGENT, ROUTINE, HTTPException(503, "no model"))
+    urgent_id = client.post("/cases", files=PHOTO).json()["case_id"]
+    client.post("/cases", files=PHOTO)
+    client.post("/cases", files=PHOTO)                      # saved by the fallback
+    assert client.get("/queue/stats").json()["override_rate"] is None
+    client.post(f"/cases/{urgent_id}/decision", json={"final_tier": "priority"})
+    stats = client.get("/queue/stats").json()
+    assert stats["received"] == 3 and stats["decisions"] == 1
+    assert stats["scored_by"] == {"model": 2, "fallback": 1}
+    assert stats["open_by_tier"] == {"routine": 1, "priority": 1, "urgent": 0}
+    assert stats["override_rate"] == 1.0 and stats["oldest_open_days"] >= 0
+
+
+def test_queue_stats_need_a_dermatologist_session():
+    client = TestClient(serving.app)
+    assert client.get("/queue/stats").status_code == 401

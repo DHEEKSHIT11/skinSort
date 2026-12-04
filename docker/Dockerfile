@@ -43,6 +43,8 @@ CMD ["src.training.pipeline"]
 # serving_base: the API without a model (docker-compose mounts the model the trainer exported)
 FROM base AS serving_base
 COPY params.yaml ./
+# queue ranking (configs/queue.yaml) and the upload photo check (configs/intake.yaml) are read at runtime
+COPY configs ./configs
 COPY src ./src
 ENV MODEL_DIR=/app/models/triage_model
 RUN useradd --create-home app && chown -R app /app

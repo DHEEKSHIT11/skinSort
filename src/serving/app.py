@@ -22,6 +22,7 @@ from typing import Any, Dict, Optional
 import numpy as np
 import pandas as pd
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from src.serving.intake_routes import add_intake_routes
 from src.serving.queue_routes import add_queue_routes
 from src.serving.web_routes import add_web_routes
 
@@ -120,4 +121,5 @@ async def triage(photo: UploadFile = File(...), q_itch: Optional[str] = Form(Non
 
 
 add_queue_routes(app, triage)
+add_intake_routes(app)
 add_web_routes(app)
