@@ -1,7 +1,10 @@
 # Keep the build context small: code, params and the exported model only
 .git
 .venv
+.venv-*
 venv
+queue.db
+queue_photos
 **/__pycache__
 **/.pytest_cache
 .DS_Store

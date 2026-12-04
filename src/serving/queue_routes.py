@@ -92,6 +92,14 @@ def add_queue_routes(app: FastAPI, score_photo: Callable[..., Awaitable[Dict[str
     def metrics() -> str:
         return render_metrics(store().stats(datetime.now(timezone.utc)))
 
+    @app.get("/queue/stats", dependencies=[Depends(require_doctor)])
+    def queue_stats() -> Dict[str, Any]:
+        """The numbers behind /metrics, as JSON for the review page's summary."""
+        stats = store().stats(datetime.now(timezone.utc))
+        rate = stats["override_rate"]
+        return {**stats, "oldest_open_days": round(stats["oldest_open_days"], 2),
+                "override_rate": None if rate is None else round(rate, 4)}
+
     @app.get("/queue", dependencies=[Depends(require_doctor)])
     def get_queue() -> Dict[str, Any]:
         now = datetime.now(timezone.utc)

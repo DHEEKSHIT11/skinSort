@@ -4,80 +4,232 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SkinSort - send a photo</title>
-<style>
-  body { font-family: system-ui, sans-serif; max-width: 34rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
-  h1 { font-size: 1.5rem; }
-  fieldset { border: 1px solid #ccc; border-radius: 6px; margin: 0.8rem 0; }
-  label.opt { margin-right: 1rem; }
-  button { font-size: 1rem; padding: 0.6rem 1.2rem; }
-  .note { color: #555; font-size: 0.9rem; }
-  #message { margin-top: 1rem; padding: 0.8rem; border-radius: 6px; display: none; }
-  .ok { background: #e6f4ea; } .bad { background: #fdecea; }
-</style>
+<link rel="stylesheet" href="/assets/skinsort.css">
 </head>
 <body>
-<h1>Send a photo of your skin concern</h1>
-<p class="note">This is not a diagnosis. A dermatologist will look at every photo. You will not
-see a score or a result here.</p>
+<header class="topbar"><div class="topbar-inner">
+  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">S</span>SkinSort</a>
+</div></header>
 
-<form id="form">
-  <fieldset>
-    <legend>Photo (JPEG or PNG, up to 10 MB)</legend>
-    <input type="file" name="photo" accept="image/jpeg,image/png" capture="environment" required>
-  </fieldset>
+<main>
+  <h1>Send a photo of your skin concern</h1>
+  <div class="notice">
+    <div><strong>This is not a diagnosis.</strong>
+    A dermatologist looks at every photo. You will not see a score or a result here.</div>
+  </div>
 
-  <div id="questions"></div>
+  <form id="form" novalidate>
+    <section class="panel" aria-labelledby="step1">
+      <p class="step-label">Step 1 of 3</p>
+      <h2 id="step1">Photo of the spot</h2>
+      <label class="dropzone" for="photo">
+        <strong>Take or choose a photo</strong>
+        <span class="small muted">JPEG or PNG, up to 10 MB. Good light, in focus, the spot filling most of the picture.</span>
+        <input id="photo" type="file" name="photo" accept="image/jpeg,image/png" capture="environment" required>
+      </label>
+      <div class="preview" id="preview">
+        <img id="preview-img" alt="The photo you chose">
+        <div class="preview-text">
+          <p class="small muted" id="preview-name"></p>
+          <div id="photo-status" class="status" role="status" hidden></div>
+          <div id="override" class="small" hidden style="margin-top:0.6rem">
+            <label><input type="checkbox" id="override-box"> Send this photo anyway</label>
+          </div>
+        </div>
+      </div>
+    </section>
 
-  <fieldset>
-    <legend>About you (optional)</legend>
-    <label>Sex
-      <select name="sex">
-        <option value="">Prefer not to say</option>
-        <option value="female">Female</option>
-        <option value="male">Male</option>
-      </select>
-    </label>
-    <label>Age (years) <input type="number" name="age" min="0" max="120" style="width:5rem"></label>
-  </fieldset>
+    <section class="panel" aria-labelledby="step2">
+      <p class="step-label">Step 2 of 3</p>
+      <h2 id="step2">About the spot</h2>
+      <div id="questions"></div>
+    </section>
 
-  <button type="submit" id="send">Send</button>
-</form>
+    <section class="panel" aria-labelledby="step3">
+      <p class="step-label">Step 3 of 3</p>
+      <h2 id="step3">About you <span class="small muted">(optional)</span></h2>
+      <p class="small muted" style="margin-top:0">Used only to help prioritise cases fairly.</p>
+      <div class="two-col">
+        <label class="field" for="sex">Sex
+          <select id="sex" name="sex">
+            <option value="">Prefer not to say</option>
+            <option value="female">Female</option>
+            <option value="male">Male</option>
+          </select>
+        </label>
+        <label class="field" for="age">Age in years
+          <input id="age" type="number" name="age" min="0" max="120" inputmode="numeric">
+        </label>
+      </div>
+    </section>
 
-<div id="message"></div>
+    <div class="actions">
+      <button class="btn btn-primary" type="button" id="review" disabled>Review my answers</button>
+    </div>
+    <div id="form-status" class="status bad" role="alert" hidden></div>
+  </form>
+
+  <section class="panel" id="confirm" hidden aria-labelledby="confirm-title">
+    <h2 id="confirm-title">Check your answers</h2>
+    <dl class="summary" id="summary"></dl>
+    <div class="actions">
+      <button class="btn btn-primary" type="button" id="send">Send to a dermatologist</button>
+      <button class="btn" type="button" id="edit">Change something</button>
+    </div>
+    <div id="send-status" class="status bad" role="alert" hidden></div>
+  </section>
+
+  <section class="panel" id="done" hidden aria-live="polite">
+    <h2>Thank you, your photo was received</h2>
+    <p>A dermatologist will review it. Your reference is <strong id="reference"></strong>.
+    Keep it if you need to contact the clinic.</p>
+    <p class="small muted">If the spot bleeds heavily, grows quickly or you feel unwell, contact your
+    doctor or emergency services. Do not wait for this review.</p>
+    <div class="actions"><a class="btn" href="/submit">Send another photo</a></div>
+  </section>
+</main>
 
 <script>
 var QUESTIONS = [
   ["q_itch", "Does it itch?"],
   ["q_grew", "Has it grown?"],
   ["q_hurt", "Does it hurt?"],
-  ["q_changed", "Has its color or shape changed?"],
+  ["q_changed", "Has its colour or shape changed?"],
   ["q_bleed", "Has it bled?"],
   ["q_elevation", "Is it raised above the skin?"]
 ];
-var box = document.getElementById("questions");
+var CHOICES = [["yes", "Yes"], ["no", "No"], ["", "Not sure"]];
+var MAX_BYTES = 10 * 1024 * 1024;
+
+var form = document.getElementById("form");
+var photoInput = document.getElementById("photo");
+var reviewButton = document.getElementById("review");
+var photoStatus = document.getElementById("photo-status");
+var override = document.getElementById("override");
+var overrideBox = document.getElementById("override-box");
+var photoState = "none";          // none | checking | ok | problems | unreadable
+
 QUESTIONS.forEach(function (q) {
-  var f = document.createElement("fieldset");
-  f.innerHTML = "<legend>" + q[1] + "</legend>" +
-    '<label class="opt"><input type="radio" name="' + q[0] + '" value="yes"> Yes</label>' +
-    '<label class="opt"><input type="radio" name="' + q[0] + '" value="no"> No</label>' +
-    '<label class="opt"><input type="radio" name="' + q[0] + '" value="" checked> Not sure</label>';
-  box.appendChild(f);
+  var row = document.createElement("fieldset");
+  row.className = "question";
+  var legend = document.createElement("legend");
+  legend.textContent = q[1];
+  row.appendChild(legend);
+  var group = document.createElement("div");
+  group.className = "segmented";
+  CHOICES.forEach(function (c) {
+    var label = document.createElement("label");
+    var input = document.createElement("input");
+    input.type = "radio"; input.name = q[0]; input.value = c[0];
+    if (c[0] === "") { input.checked = true; }
+    var span = document.createElement("span");
+    span.textContent = c[1];
+    label.appendChild(input); label.appendChild(span);
+    group.appendChild(label);
+  });
+  row.appendChild(group);
+  document.getElementById("questions").appendChild(row);
 });
 
-var MAX_BYTES = 10 * 1024 * 1024;
-var message = document.getElementById("message");
-function show(text, good) {
-  message.textContent = text;
-  message.className = good ? "ok" : "bad";
-  message.style.display = "block";
+function setStatus(node, kind, title, items) {
+  node.textContent = "";
+  node.className = "status " + kind;
+  var p = document.createElement("p");
+  p.textContent = title;
+  node.appendChild(p);
+  if (items && items.length) {
+    var list = document.createElement("ul");
+    items.forEach(function (text) { var li = document.createElement("li"); li.textContent = text; list.appendChild(li); });
+    node.appendChild(list);
+  }
+  node.hidden = false;
 }
 
-document.getElementById("form").addEventListener("submit", function (event) {
-  event.preventDefault();
-  var form = event.target;
-  var photo = form.photo.files[0];
-  if (photo && photo.size > MAX_BYTES) { show("That photo is larger than 10 MB. Please choose a smaller one.", false); return; }
-  var button = document.getElementById("send");
+function updateReviewButton() {
+  reviewButton.disabled = !(photoState === "ok" || (photoState === "problems" && overrideBox.checked));
+}
+
+photoInput.addEventListener("change", function () {
+  var photo = photoInput.files[0];
+  override.hidden = true; overrideBox.checked = false;
+  document.getElementById("form-status").hidden = true;
+  if (!photo) { photoState = "none"; document.getElementById("preview").classList.remove("show"); updateReviewButton(); return; }
+  document.getElementById("preview-img").src = URL.createObjectURL(photo);
+  document.getElementById("preview-name").textContent = photo.name;
+  document.getElementById("preview").classList.add("show");
+  if (photo.size > MAX_BYTES) {
+    photoState = "unreadable";
+    setStatus(photoStatus, "bad", "That photo is larger than 10 MB. Please choose a smaller one.");
+    updateReviewButton(); return;
+  }
+  photoState = "checking";
+  setStatus(photoStatus, "warn", "Checking the photo…");
+  updateReviewButton();
+  var body = new FormData();
+  body.append("photo", photo);
+  fetch("/photo-check", { method: "POST", body: body })
+    .then(function (response) {
+      if (!response.ok) { throw new Error(String(response.status)); }
+      return response.json();
+    })
+    .then(function (result) {
+      if (result.ok) {
+        photoState = "ok";
+        setStatus(photoStatus, "ok", "The photo looks clear.");
+      } else {
+        photoState = "problems";
+        setStatus(photoStatus, "warn", "Please retake the photo if you can:",
+                  result.problems.map(function (p) { return p.message; }));
+        override.hidden = false;
+      }
+    })
+    .catch(function () {
+      photoState = "unreadable";
+      setStatus(photoStatus, "bad", "We could not read that photo. Please choose a JPEG or PNG.");
+    })
+    .then(updateReviewButton);
+});
+overrideBox.addEventListener("change", updateReviewButton);
+
+function answerText(name) {
+  var checked = form.querySelector('input[name="' + name + '"]:checked');
+  var value = checked ? checked.value : "";
+  return value === "yes" ? "Yes" : value === "no" ? "No" : "Not sure";
+}
+
+function addRow(list, term, value) {
+  var dt = document.createElement("dt"); dt.textContent = term;
+  var dd = document.createElement("dd"); dd.textContent = value;
+  list.appendChild(dt); list.appendChild(dd);
+}
+
+reviewButton.addEventListener("click", function () {
+  var age = form.age.value.trim();
+  if (age !== "" && (isNaN(Number(age)) || Number(age) < 0 || Number(age) > 120)) {
+    setStatus(document.getElementById("form-status"), "bad", "Please enter an age between 0 and 120, or leave it empty.");
+    form.age.focus(); return;
+  }
+  var list = document.getElementById("summary");
+  list.textContent = "";
+  addRow(list, "Photo", photoInput.files[0].name);
+  QUESTIONS.forEach(function (q) { addRow(list, q[1], answerText(q[0])); });
+  addRow(list, "Sex", form.sex.value ? form.sex.options[form.sex.selectedIndex].text : "Not given");
+  addRow(list, "Age", age ? age + " years" : "Not given");
+  form.hidden = true;
+  document.getElementById("confirm").hidden = false;
+  document.getElementById("send").focus();
+});
+
+document.getElementById("edit").addEventListener("click", function () {
+  document.getElementById("confirm").hidden = true;
+  form.hidden = false;
+  reviewButton.focus();
+});
+
+document.getElementById("send").addEventListener("click", function () {
+  var button = this;
+  var status = document.getElementById("send-status");
+  status.hidden = true;
   button.disabled = true;
   fetch("/cases", { method: "POST", body: new FormData(form) })
     .then(function (response) {
@@ -85,18 +237,20 @@ document.getElementById("form").addEventListener("submit", function (event) {
     })
     .then(function (r) {
       if (r.ok) {
-        form.reset();
-        show("Thank you. Your photo was received. Reference: " + r.body.case_id +
-             ". A dermatologist will review it.", true);
+        document.getElementById("reference").textContent = r.body.case_id;
+        document.getElementById("confirm").hidden = true;
+        document.getElementById("done").hidden = false;
       } else if (r.status === 415) {
-        show("Please send a JPEG or PNG photo.", false);
+        setStatus(status, "bad", "Please send a JPEG or PNG photo.");
       } else if (r.status === 413) {
-        show("That photo is too large. Please choose one under 10 MB.", false);
+        setStatus(status, "bad", "That photo is too large. Please choose one under 10 MB.");
+      } else if (r.status === 422) {
+        setStatus(status, "bad", "One of the answers was not accepted. Please check them and try again.");
       } else {
-        show("We could not read that photo. Please try another one.", false);
+        setStatus(status, "bad", "We could not read that photo. Please try another one.");
       }
     })
-    .catch(function () { show("Could not reach the service. Please try again.", false); })
+    .catch(function () { setStatus(status, "bad", "Could not reach the service. Please try again."); })
     .then(function () { button.disabled = false; });
 });
 </script>

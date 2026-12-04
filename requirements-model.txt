@@ -17,5 +17,10 @@ matplotlib==3.11.2
 google-cloud-storage==3.17.1
 dvc[gs]==3.67.1
 fastapi==0.162.0
+# FastAPI 0.162 calls opentelemetry._logs.get_logger positionally; 1.46 made those
+# arguments keyword-only and breaks every request. 1.45.3 is what CI passed with.
+opentelemetry-api==1.45.3
+opentelemetry-sdk==1.45.3
+opentelemetry-proto==1.45.3
 uvicorn==0.54.0
 python-multipart==0.0.33
