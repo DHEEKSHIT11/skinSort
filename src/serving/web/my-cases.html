@@ -19,8 +19,8 @@
 
 <main class="mid">
   <h1>My cases</h1>
-  <p class="lead">Every photo you have sent while signed in. A dermatologist reviews each one, and the
-  clinic contacts you about next steps.</p>
+  <p class="lead">Every photo you have sent. A dermatologist reviews each one, and the clinic contacts you
+  about next steps.</p>
 
   <div id="welcome" class="status ok" role="status" hidden></div>
   <div id="verify" class="status warn" role="status" hidden>
@@ -103,7 +103,7 @@ function load() {
     list.textContent = "";
     if (!body.cases.length) {
       var empty = el("div", undefined, "empty");
-      empty.appendChild(el("p", "You have not sent a photo while signed in yet."));
+      empty.appendChild(el("p", "You have not sent a photo yet."));
       var go = el("a", "Send a photo", "btn btn-primary"); go.href = "/submit";
       empty.appendChild(go);
       list.appendChild(empty);
@@ -127,7 +127,7 @@ PatientAuth.api("/me").then(function (r) { return r.ok ? r.json() : null; }).the
 
 if (new URLSearchParams(window.location.search).has("welcome")) {
   var welcome = document.getElementById("welcome");
-  welcome.textContent = "Your account is ready. Photos you send while signed in will appear here.";
+  welcome.textContent = "Your account is ready. Photos you send will appear here.";
   welcome.hidden = false;
   history.replaceState(null, "", "/my-cases");
 }

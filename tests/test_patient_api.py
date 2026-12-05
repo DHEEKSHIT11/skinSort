@@ -119,11 +119,11 @@ def test_a_signed_in_case_belongs_to_the_patient_and_gets_a_push(api):
     assert api.state.push.sent == [{"tokens": [PHONE], "event": "case_received", "data": {"case_id": case_id}}]
 
 
-def test_an_anonymous_case_still_works_and_pushes_nothing(api):
-    r = client(api).post("/cases", files=PHOTO)
-    assert r.status_code == 201
-    assert api.state.queue_store.get_case(r.json()["case_id"])["patient_id"] is None
-    assert api.state.push.sent == []
+def test_a_case_without_sign_in_is_refused_and_nothing_is_saved(api, tmp_path):
+    r = client(api).post("/cases", files=PHOTO, data={"q_itch": "5"})
+    assert r.status_code == 401
+    assert api.state.queue_store.open_cases() == [] and api.state.push.sent == []
+    assert not (tmp_path / "queue_photos").exists()
 
 
 def test_a_bad_token_on_a_case_is_refused_not_treated_as_anonymous(api):
@@ -135,7 +135,6 @@ def test_patients_see_only_their_own_cases_and_only_the_status(api):
     c = client(api)
     mine = c.post("/cases", files=PHOTO, data={"q_hurt": "3"}, headers=bearer(PATIENT)).json()["case_id"]
     theirs = c.post("/cases", files=PHOTO, headers=bearer(OTHER_PATIENT)).json()["case_id"]
-    c.post("/cases", files=PHOTO)                                          # anonymous
     listed = c.get("/me/cases", headers=bearer(PATIENT)).json()["cases"]
     assert [x["case_id"] for x in listed] == [mine]
     assert set(listed[0]) == {"case_id", "submitted_at", "status", "reviewed_at", "answers", "photo_url"}
@@ -203,10 +202,11 @@ def test_answers_are_checked_even_when_the_model_is_down(api):
 
     app = FastAPI()
     app.state.queue_store = CaseStore()
+    app.state.token_verifier = fake_verify
     add_queue_routes(app, model_down)
     c = TestClient(app)
-    assert c.post("/cases", files=PHOTO, data={"q_itch": "11"}).status_code == 422
-    assert c.post("/cases", files=PHOTO, data={"q_itch": "9", "q_bleed": "yes"}).status_code == 201
+    assert c.post("/cases", files=PHOTO, data={"q_itch": "11"}, headers=bearer(PATIENT)).status_code == 422
+    assert c.post("/cases", files=PHOTO, data={"q_itch": "9", "q_bleed": "yes"}, headers=bearer(PATIENT)).status_code == 201
 
 
 # ---- doctor web login through Firebase ----

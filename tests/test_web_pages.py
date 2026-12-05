@@ -165,3 +165,13 @@ def test_upload_and_landing_pages_offer_sign_in_and_my_cases():
     submit = c.get("/submit").text
     assert "/assets/patient-auth.js" in submit and "PatientAuth.api(\"/cases\"" in submit and "/my-cases" in submit
     assert "/assets/patient-auth.js" in c.get("/patients").text and 'href="/account"' in c.get("/").text
+
+
+def test_sending_a_photo_needs_an_account():
+    page = client().get("/submit").text
+    # signed-out visitors are sent to sign in before the form is drawn; no "optional" wording anywhere
+    assert 'window.location.replace("/account?next=/submit")' in page.split("</head>")[0]
+    assert 'id="account-needed"' in page
+    for path in ("/", "/patients", "/submit", "/account", "/my-cases"):
+        text = client().get(path).text.lower()
+        assert "without an account" not in text and "accounts needed" not in text and "no account" not in text, path

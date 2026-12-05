@@ -39,7 +39,6 @@
   .brand-logo { height: 40px; width: auto; }
   .topbar-actions { display: flex; align-items: center; gap: 8px; }
   .top-link-strong { color: var(--text) !important; border-color: #34508F !important; }
-  .account-hint { margin: -8px 0 0; font-size: 14px; color: var(--muted); }
   .question.scaled { flex-direction: column; align-items: stretch; gap: 10px; }
   .scale { display: flex; flex-wrap: wrap; gap: 6px; }
   .scale label { position: relative; }
@@ -145,6 +144,14 @@
   .done-mark { width: 64px; height: 64px; border-radius: 20px; background: var(--blue); display: flex; align-items: center; justify-content: center; margin-bottom: 16px; }
   .ref { display: inline-block; font-size: 22px; font-weight: 800; letter-spacing: 0.04em; padding: 6px 12px; border-radius: 10px; background: #13224A; margin: 4px 0; }
 </style>
+<script src="/auth-config.js"></script>
+<script>
+// Sending a photo needs a SkinSort account. Signed-out visitors go to sign in (or create a free
+// account) and come straight back here. Runs before the page is drawn, so the form never flashes.
+if ((window.SKINSORT_AUTH || {}).firebase && !window.localStorage.getItem("skinsort.patient")) {
+  window.location.replace("/account?next=/submit");
+}
+</script>
 </head>
 <body>
 <div class="ambient" aria-hidden="true"><span class="glow g1"></span><span class="glow g2"></span><span class="glow g3"></span></div>
@@ -169,8 +176,10 @@
     <div><strong>This is not a diagnosis.</strong>
     A dermatologist looks at every photo. You will not see a score or a result here.</div>
   </div>
-  <p class="small muted" id="account-hint">Want to follow your case? <a href="/account?next=/submit">Sign in or
-  create an account</a> first. It is optional.</p>
+  <div class="notice" id="account-needed" role="alert" hidden>
+    <div><strong>Accounts are not set up on this server.</strong>
+    Sending a photo needs a SkinSort account, so photos cannot be sent here yet.</div>
+  </div>
 
   <form id="form" novalidate>
     <section class="panel" aria-labelledby="step1">
@@ -264,7 +273,6 @@
   </section>
 </main>
 
-<script src="/auth-config.js"></script>
 <script src="/assets/patient-auth.js"></script>
 <script src="/assets/photo-handoff.js"></script>
 <script>
@@ -472,10 +480,8 @@ document.getElementById("send").addEventListener("click", function () {
   var status = document.getElementById("send-status");
   status.hidden = true;
   button.disabled = true;
-  // signed in: the case belongs to the patient (My cases); otherwise it is sent without an account
-  var signedIn = !!PatientAuth.current();
-  (signedIn ? PatientAuth.api("/cases", { method: "POST", body: new FormData(form) })
-            : fetch("/cases", { method: "POST", body: new FormData(form) }))
+  // the case belongs to the signed-in patient and appears in My cases
+  PatientAuth.api("/cases", { method: "POST", body: new FormData(form) })
     .then(function (response) {
       return response.json().then(function (body) { return { ok: response.ok, status: response.status, body: body }; });
     })
@@ -484,8 +490,8 @@ document.getElementById("send").addEventListener("click", function () {
         document.getElementById("reference").textContent = r.body.case_id;
         document.getElementById("confirm").hidden = true;
         document.getElementById("done").hidden = false;
-        document.getElementById("tracked").hidden = !signedIn;
-        document.getElementById("done-my-cases").hidden = !signedIn;
+        document.getElementById("tracked").hidden = false;
+        document.getElementById("done-my-cases").hidden = false;
         ["p1", "p2", "p3"].forEach(function (id) { document.getElementById(id).classList.add("done"); });
       } else if (r.status === 415) {
         setStatus(status, "bad", "Please send a JPEG or PNG photo.");
@@ -499,9 +505,10 @@ document.getElementById("send").addEventListener("click", function () {
     })
     .catch(function (error) {
       if (error && (error.code === "SESSION_ENDED" || error.code === "SIGNED_OUT")) {
-        showAccount();
-        setStatus(status, "bad", "You were signed out, so nothing was sent. Press Send again to send it without " +
-                  "an account, or sign in again first.");
+        setStatus(status, "bad", "You were signed out, so nothing was sent. Please sign in again, then send it.");
+        var again = document.createElement("a");
+        again.href = "/account?next=/submit"; again.textContent = "Sign in again";
+        status.appendChild(again);
       } else {
         setStatus(status, "bad", "Could not reach the service. Please try again.");
       }
@@ -509,26 +516,25 @@ document.getElementById("send").addEventListener("click", function () {
     .then(function () { button.disabled = false; });
 });
 
-// who is sending: show the signed-in patient, or offer to sign in
-function showAccount() {
-  var session = PatientAuth.enabled() && PatientAuth.current();
+// who is sending: the signed-in patient (signed-out visitors were sent to /account in the <head>)
+var session = PatientAuth.enabled() && PatientAuth.current();
+(function () {
   var link = document.getElementById("account-link");
-  link.hidden = !PatientAuth.enabled();
-  document.getElementById("account-hint").hidden = !PatientAuth.enabled() || !!session;
+  if (!PatientAuth.enabled()) {                    // accounts are not set up on this server: nothing can be sent
+    link.hidden = true;
+    document.getElementById("account-needed").hidden = false;
+    form.hidden = true;
+    return;
+  }
   if (session) {
     link.textContent = "My cases";
     link.href = "/my-cases";
     link.title = "Signed in as " + session.email;
-  } else {
-    link.textContent = "Sign in";
-    link.href = "/account?next=/submit";
-    link.removeAttribute("title");
   }
-}
-showAccount();
+})();
 
 // a photo already checked on /patients arrives here and runs through the same check
-if (window.PhotoHandoff) PhotoHandoff.take().then(function (file) {
+if (session && window.PhotoHandoff) PhotoHandoff.take().then(function (file) {
   if (!file || photoInput.files.length) { return; }
   var photo = file instanceof File ? file : new File([file], "photo.jpg", { type: file.type || "image/jpeg" });
   var picked = new DataTransfer();

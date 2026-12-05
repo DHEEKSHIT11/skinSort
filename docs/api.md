@@ -29,8 +29,8 @@ Authorization: Bearer <idToken>
 
 **The website does the same.** `/account` (sign in, create account, reset password) and
 `/my-cases` use `src/serving/web/patient-auth.js`, which signs in with Firebase's REST API, keeps
-the session in the browser and sends the same bearer token. `/submit` attaches it when a patient
-is signed in, so the case appears in My cases. Without a sign-in, cases are still accepted anonymously.
+the session in the browser and sends the same bearer token. `/submit` needs a signed-in patient: signed-out visitors are sent to
+`/account` first, then back to the form.
 
 **Roles**
 - Anyone who signs up is a **patient**.
@@ -63,7 +63,7 @@ is signed in, so the case appears in My cases. Without a sign-in, cases are stil
 |---|---|---|
 | `GET /health` | none | Server and model status |
 | `POST /photo-check` | none | Is the photo clear enough? Nothing is stored |
-| `POST /cases` | optional | Send a case. Signed in: it belongs to the patient, who gets push notifications |
+| `POST /cases` | required | Send a case. It belongs to the patient, who can follow it and gets push notifications |
 | `POST /me` | required | Create or update the account record (registration) |
 | `GET /me` | required | Who am I |
 | `POST /me/devices` | required | Register this phone for push notifications |
@@ -112,7 +112,7 @@ Errors:
 | Code | Meaning |
 |---|---|
 | 400 | Unreadable photo |
-| 401 | Bad or expired token (a bad token is never treated as "anonymous") |
+| 401 | Not signed in, or the token has expired. Sending a case needs an account |
 | 413 | Photo too large |
 | 415 | Photo isn't JPEG or PNG |
 | 422 | An answer is out of range; `detail` says which |
