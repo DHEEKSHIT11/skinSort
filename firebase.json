@@ -2,6 +2,14 @@
   "firestore": {
     "rules": "firestore.rules"
   },
+  "hosting": {
+    "site": "skinsortapp",
+    "public": "hosting",
+    "ignore": ["**/.*"],
+    "rewrites": [
+      { "source": "**", "run": { "serviceId": "skinsort", "region": "us-central1" } }
+    ]
+  },
   "emulators": {
     "singleProjectMode": true,
     "firestore": { "port": 8085 },
