@@ -3,36 +3,318 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SkinSort</title>
-<link rel="stylesheet" href="/assets/skinsort.css">
-<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<title>SkinSort · skin concerns, seen in the right order</title>
+<link rel="icon" href="/assets/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+  :root {
+    --bg: #050B1A;
+    --card: #0C1833;
+    --line: #1F3060;
+    --text: #EAF0FD;
+    --muted: #A3B3D6;
+    --blue: #2563EB;
+    --blue-text: #8FB3FF;
+    --urgent: #FF6B5E;
+    --priority: #FFB547;
+    --routine: #5B9BFF;
+    --urgent-rgb: 255, 107, 94;
+    --font: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 16px; line-height: 1.5; }
+  a { color: var(--blue-text); }
+  :focus-visible { outline: 3px solid var(--blue-text); outline-offset: 3px; }
+
+  /* Background: dot grid + light, kept behind everything */
+  .hero-bg {
+    position: relative; overflow: hidden;
+    background:
+      radial-gradient(600px 420px at 78% 42%, rgba(37, 99, 235, 0.28), transparent 70%),
+      radial-gradient(420px 300px at 86% 30%, rgba(var(--urgent-rgb), 0.14), transparent 70%),
+      radial-gradient(700px 500px at 0% 0%, rgba(37, 99, 235, 0.14), transparent 70%),
+      var(--bg);
+  }
+  .hero-bg::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background-image: radial-gradient(rgba(143, 179, 255, 0.16) 1px, transparent 1px);
+    background-size: 26px 26px;
+    -webkit-mask-image: radial-gradient(ellipse 80% 70% at 60% 40%, #000 30%, transparent 80%);
+            mask-image: radial-gradient(ellipse 80% 70% at 60% 40%, #000 30%, transparent 80%);
+  }
+  .hero-bg::after {
+    content: ""; position: absolute; top: -20%; right: 18%; width: 2px; height: 140%; pointer-events: none;
+    background: linear-gradient(transparent, rgba(143, 179, 255, 0.25), transparent);
+    transform: rotate(18deg); box-shadow: 120px 0 0 rgba(143, 179, 255, 0.08), 240px 0 0 rgba(143, 179, 255, 0.05);
+  }
+
+  /* Header */
+  .top { position: relative; z-index: 2; max-width: 1200px; margin: 0 auto; padding: 18px 32px; display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 12px; color: var(--text); text-decoration: none; font-weight: 800; font-size: 26px; letter-spacing: -0.02em; }
+  .brand img { height: 52px; width: auto; }
+  .nav { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+  .nav a { color: var(--muted); text-decoration: none; font-weight: 600; font-size: 15px; }
+  .nav a:hover { color: var(--text); }
+  .nav .login { color: var(--text); border: 1px solid #34508F; padding: 10px 16px; border-radius: 999px; }
+
+  /* Hero */
+  .hero { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 56px 32px 72px; display: flex; flex-wrap: wrap; align-items: center; gap: 56px; }
+  .lockup { display: flex; align-items: center; gap: 16px; }
+  .lockup img { height: 76px; width: auto; }
+  .lockup span { font-size: 44px; font-weight: 800; letter-spacing: -0.03em; }
+  .hero-copy { flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
+  .pill { align-self: flex-start; display: inline-flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 999px; border: 1px solid #2B4380; background: rgba(12, 24, 51, 0.7); color: var(--muted); font-size: 14px; font-weight: 600; }
+  .pill i { width: 8px; height: 8px; border-radius: 4px; background: var(--urgent); box-shadow: 0 0 0 4px rgba(var(--urgent-rgb), 0.2); }
+  h1 { margin: 0; font-size: clamp(42px, 5.6vw, 72px); line-height: 1.02; letter-spacing: -0.035em; font-weight: 800; }
+  h1 span { display: block; background: linear-gradient(90deg, #8FB3FF, #5B9BFF 60%, #A88BFF); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lede { margin: 0; font-size: 19px; color: var(--muted); max-width: 52ch; }
+  .cta { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn { min-height: 54px; padding: 0 26px; border-radius: 999px; font: 700 17px var(--font); display: inline-flex; align-items: center; gap: 10px; text-decoration: none; border: 2px solid transparent; }
+  .btn-primary { background: var(--blue); color: #FFFFFF; box-shadow: 0 10px 30px rgba(37, 99, 235, 0.35); }
+  .btn-primary:hover { background: #3B74F0; }
+  .btn-ghost { color: var(--text); border-color: #34508F; background: rgba(12, 24, 51, 0.6); }
+  .btn-ghost:hover { border-color: var(--blue-text); }
+  .small { font-size: 14px; color: var(--muted); margin: -8px 0 0; }
+
+  /* Queue visual */
+  .visual { flex: 1 1 400px; min-width: 0; position: relative; }
+  .panel { background: rgba(12, 24, 51, 0.85); border: 1px solid #263C74; border-radius: 26px; padding: 22px; box-shadow: 0 30px 80px rgba(2, 6, 16, 0.6); backdrop-filter: blur(6px); }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .panel-head b { font-size: 15px; }
+  .live { font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; }
+  .live i { width: 8px; height: 8px; border-radius: 4px; background: #3DDC97; }
+  .queue { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .case { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px; background: #0F1F45; border: 1px solid #22386C; }
+  .case .bar { width: 6px; align-self: stretch; border-radius: 3px; }
+  .case .info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .case .info b { font-size: 15px; }
+  .case .info span { font-size: 13px; color: var(--muted); }
+  .tag { font-size: 12px; font-weight: 800; padding: 6px 10px; border-radius: 999px; color: #0B1020; white-space: nowrap; }
+  .t-urgent .bar, .t-urgent .tag { background: var(--urgent); }
+  .t-priority .bar, .t-priority .tag { background: var(--priority); }
+  .t-routine .bar, .t-routine .tag { background: var(--routine); }
+  .t-urgent { border-color: rgba(var(--urgent-rgb), 0.6); background: #1F1940; }
+  .case .info .moved { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; color: #0B1020; background: var(--urgent); vertical-align: 2px; }
+  .queue li { list-style: none; will-change: transform; }
+  .queue li { transition: opacity 0.35s, transform 0.35s; }
+  .queue li.leaving { opacity: 0; transform: translateX(40px); }
+  .visual { padding-top: 58px; }
+  .notifs { position: absolute; top: 0; left: 0; right: 0; height: 46px; display: flex; justify-content: flex-end; align-items: center; pointer-events: none; z-index: 3; }
+  .notifs .notif { position: absolute; right: 0; max-width: 100%; }
+  .notif { display: flex; align-items: center; gap: 9px; padding: 8px 12px; border-radius: 14px; background: rgba(22, 40, 84, 0.55); -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); border: 1px solid rgba(143, 179, 255, 0.25); box-shadow: 0 12px 30px rgba(2, 6, 16, 0.4); font-size: 13px; font-weight: 600; white-space: nowrap; flex: 0 0 auto; opacity: 0; transform: translateX(16px); transition: opacity 0.3s, transform 0.35s cubic-bezier(.2,.9,.3,1.2); }
+  .notif.show { opacity: 1; transform: none; }
+  .notif.old { opacity: 0.6; }
+  .notif.gone { opacity: 0; transform: translateX(-16px); }
+  .notif i { width: 8px; height: 8px; border-radius: 4px; flex: 0 0 auto; }
+  .notif small { display: inline; margin-left: 6px; font-weight: 500; font-size: 12px; color: #C3CFEA; }
+  @media (max-width: 720px) { .visual { padding-top: 0; } .notifs { position: static; height: auto; flex-wrap: wrap; margin-top: 12px; } }
+  .float-note { position: absolute; left: -28px; bottom: -22px; background: #0F1F45; border: 1px solid #2B4380; border-radius: 16px; padding: 12px 14px; display: flex; gap: 10px; align-items: center; font-size: 14px; box-shadow: 0 18px 40px rgba(2, 6, 16, 0.5); }
+  .float-note svg { color: #3DDC97; flex: 0 0 auto; }
+  @media (max-width: 720px) { .float-note { position: static; margin-top: 14px; } }
+
+  /* Facts strip */
+  .facts { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 0 32px 56px; }
+  .facts-inner { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); border: 1px solid var(--line); border-radius: 22px; background: rgba(12, 24, 51, 0.7); overflow: hidden; }
+  .fact { padding: 20px 22px; border-left: 1px solid var(--line); }
+  .fact:first-child { border-left: 0; }
+  .fact b { display: block; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
+  .fact span { color: var(--muted); font-size: 14px; }
+
+  /* How it works */
+  .how { max-width: 1200px; margin: 0 auto; padding: 72px 32px 96px; }
+  .how-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 28px; }
+  .how h2 { margin: 0; font-size: clamp(32px, 4vw, 46px); letter-spacing: -0.03em; }
+  .how-head p { margin: 0; color: var(--muted); max-width: 42ch; }
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; counter-reset: st; }
+  .steps li { counter-increment: st; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 24px; display: flex; flex-direction: column; gap: 10px; }
+  .steps li::before { content: counter(st); width: 40px; height: 40px; border-radius: 12px; background: #13285C; color: var(--blue-text); font-weight: 800; display: flex; align-items: center; justify-content: center; }
+  .steps b { font-size: 18px; }
+  .steps span { color: var(--muted); font-size: 15px; }
+
+  footer { border-top: 1px solid var(--line); }
+  footer div { max-width: 1200px; margin: 0 auto; padding: 24px 32px; color: var(--muted); font-size: 14px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+</style>
 </head>
 <body>
-<header class="topbar"><div class="topbar-inner">
-  <a class="brand" href="/"><img class="brand-logo" src="/assets/logo-mark-dark.svg" alt="" width="44" height="32">SkinSort</a>
-</div></header>
 
-<main>
-  <h1>Skin concerns, seen in the right order</h1>
-  <p class="lead">Send a photo of a skin spot and answer six short questions. A dermatologist
-  reviews every case, starting with the ones that look most urgent.</p>
+<div class="hero-bg">
+  <header class="top">
+    <a class="brand" href="/"><img src="/assets/logo-mark-dark.svg" alt=""> SkinSort</a>
+    <nav class="nav" aria-label="Main">
+      <a href="#how">How it works</a>
+      <a href="/patients">For patients</a>
+      <a href="/account">My cases</a>
+      <a class="login" href="/login">Dermatologist login</a>
+    </nav>
+  </header>
 
-  <div class="choices">
-    <a class="choice" href="/patients">
-      <h2>I am a patient</h2>
-      <span class="muted">See how it works, check your photo, then send it. Takes about two minutes on
-      your phone. You will not see a score or a diagnosis.</span>
-    </a>
-    <a class="choice" href="/login">
-      <h2>Dermatologist login</h2>
-      <span class="muted">For clinicians. Open the review queue and record your decisions.</span>
-    </a>
+  <section class="hero">
+    <div class="hero-copy">
+      <span class="pill"><i></i>Spot it. Sort it.</span>
+      <h1>Skin concerns, <span>seen in the right order</span></h1>
+      <p class="lede">Send a photo of a skin spot and answer six short questions. A dermatologist reviews every case, starting with the ones that look most urgent.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="/patients">I am a patient</a>
+        <a class="btn btn-ghost" href="/login">Dermatologist login</a>
+      </div>
+      <p class="small">Already know the steps? <a href="/submit">Go straight to the form</a>.
+      Sent one before? <a href="/account">Sign in to see your cases</a>.</p>
+    </div>
+
+    <div class="visual" aria-label="Example review queue: an urgent case moves to the top">
+      <div class="panel" style="position: relative">
+        <div class="panel-head"><b>Today’s review queue</b><span class="live"><i></i>Sorted live</span></div>
+        <ol class="queue" id="queue" aria-live="polite"></ol>
+      </div>
+      <div class="notifs" id="notifs" aria-live="polite"></div>
+      <div class="float-note">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z"></path><path d="M9 12l2 2 4-4"></path></svg>
+        A dermatologist checks every case
+      </div>
+    </div>
+  </section>
+
+  <section class="facts" aria-label="Quick facts">
+    <div class="facts-inner">
+      <div class="fact"><b>1</b><span>photo of the spot</span></div>
+      <div class="fact"><b>6</b><span>short questions</span></div>
+      <div class="fact"><b>~2 min</b><span>to send</span></div>
+      <div class="fact"><b>0</b><span>accounts or apps needed</span></div>
+    </div>
+  </section>
+</div>
+
+<section class="how" id="how">
+  <div class="how-head">
+    <h2>How it works</h2>
+    <p>Two minutes for you. Then a person takes over.</p>
   </div>
-  <p class="small muted" style="margin-top:1rem">Already know the steps? <a href="/submit">Go straight to the form</a>.
-  Sent one before? <a href="/account">Sign in to see your cases</a>.</p>
+  <ol class="steps">
+    <li><b>Take a photo</b><span>Good light, in focus, the spot filling most of the picture. We check it straight away.</span></li>
+    <li><b>Answer six questions</b><span>Itch, growth, pain, changes, bleeding, raised. “Not sure” is always an option.</span></li>
+    <li><b>A dermatologist reviews it</b><span>Cases that look more urgent move up their list, and waiting time counts too.</span></li>
+    <li><b>Keep your reference</b><span>You get a reference number. The clinic uses it to follow up with next steps.</span></li>
+  </ol>
+</section>
 
-  <p class="small muted" style="margin-top:2rem">SkinSort is a student project (IE7374 MLOps, Team 18)
-  built on public research datasets. It is not a medical device and does not give medical advice.</p>
-</main>
+
+<script>
+(function () {
+  const queue = document.getElementById('queue');
+  const layer = document.getElementById('notifs');
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const RANK = { urgent: 0, priority: 1, routine: 2 };
+  const LABEL = { urgent: 'Urgent', priority: 'Priority', routine: 'Routine' };
+  const SUB = { urgent: 'Seen first', priority: 'Seen this week', routine: 'Normal visit' };
+  const TITLES = {
+    urgent: ['Changed shape and bled', 'Bleeding, growing fast', 'Changed colour, raised'],
+    priority: ['Has grown', 'Raised and itchy', 'Changed colour'],
+    routine: ['Itchy, no changes', 'Small, no changes', 'Dry patch, no pain']
+  };
+  const NOTE = {
+    urgent: ['Urgent spot moved to top', 'seen first'],
+    priority: ['New case: priority', 'seen this week'],
+    routine: ['New photo received', 'added to the queue']
+  };
+  let nextId = 1, tick = 0;
+  let items = [
+    { id: nextId++, tier: 'priority', title: 'Has grown' },
+    { id: nextId++, tier: 'routine', title: 'Itchy, no changes' },
+    { id: nextId++, tier: 'routine', title: 'Small, no changes' }
+  ];
+  const els = new Map();
+
+  function cardFor(it) {
+    let li = els.get(it.id);
+    if (!li) {
+      li = document.createElement('li');
+      li.innerHTML = '<div class="case t-' + it.tier + '"><span class="bar"></span><span class="info"><b>' + it.title + '</b><span>' + SUB[it.tier] + '</span></span><span class="tag">' + LABEL[it.tier] + '</span></div>';
+      els.set(it.id, li);
+    }
+    return li;
+  }
+  function sorted(list) { return list.slice().sort((a, b) => RANK[a.tier] - RANK[b.tier] || a.id - b.id); }
+
+  function render(list) {
+    const before = new Map();
+    els.forEach((li, id) => { if (li.isConnected) before.set(id, li.getBoundingClientRect().top); });
+    const keep = new Set(list.map((it) => it.id));
+    els.forEach((li, id) => { if (!keep.has(id)) { li.remove(); els.delete(id); } });
+    list.forEach((it) => queue.appendChild(cardFor(it)));
+    if (reduce) return;
+    list.forEach((it) => {
+      const li = els.get(it.id);
+      const isNew = !before.has(it.id);
+      const dy = isNew ? 30 : before.get(it.id) - li.getBoundingClientRect().top;
+      if (!dy) return;
+      li.style.transition = 'none';
+      li.style.transform = 'translateY(' + dy + 'px)';
+      if (isNew) li.style.opacity = '0';
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        li.style.transition = 'transform 0.7s cubic-bezier(.2,.8,.2,1), opacity 0.4s';
+        li.style.transform = '';
+        li.style.opacity = '1';
+      }));
+    });
+  }
+
+  function notify(text, sub, color) {
+    const n = document.createElement('div');
+    n.className = 'notif';
+    n.innerHTML = '<i style="background:' + color + '"></i><span>' + text + '<small>' + sub + '</small></span>';
+    layer.querySelectorAll('.notif').forEach((el) => { el.classList.add('gone'); setTimeout(() => el.remove(), 350); });
+    layer.appendChild(n);
+    requestAnimationFrame(() => requestAnimationFrame(() => n.classList.add('show')));
+    setTimeout(() => { n.classList.add('gone'); setTimeout(() => n.remove(), 350); }, 2800);
+  }
+
+  function arrive(tier) {
+    const used = new Set(items.map((x) => x.title));
+    const options = TITLES[tier].filter((t) => !used.has(t));
+    const pool = options.length ? options : TITLES[tier];
+    const it = { id: nextId++, tier: tier, title: pool[Math.floor(Math.random() * pool.length)] };
+    items.push(it);
+    render(items);
+    setTimeout(() => {
+      items = sorted(items);
+      render(items);
+      const color = 'var(--' + tier + ')';
+      notify(NOTE[tier][0], NOTE[tier][1], color);
+    }, reduce ? 0 : 500);
+  }
+
+  function reviewTop() {
+    const top = items[0];
+    if (!top) return;
+    const li = els.get(top.id);
+    li.classList.add('leaving');
+    notify('Case reviewed', 'by a dermatologist', '#3DDC97');
+    setTimeout(() => { items.shift(); render(items); }, 380);
+  }
+
+  function step() {
+    if (document.hidden) return;
+    tick++;
+    if (items.length >= 5 || tick % 3 === 0) { reviewTop(); return; }
+    const has = (t) => items.some((x) => x.tier === t);
+    let tier;
+    if (!has('urgent')) tier = 'urgent';
+    else if (!has('priority')) tier = 'priority';
+    else { const r = Math.random(); tier = r < 0.35 ? 'urgent' : r < 0.65 ? 'priority' : 'routine'; }
+    arrive(tier);
+  }
+
+  render(sorted(items));
+  setTimeout(() => arrive('urgent'), reduce ? 0 : 600);
+  if (!reduce) setInterval(step, 3200);
+})();
+</script>
+
+
+
+<footer><div><span style="display:inline-flex;align-items:center;gap:10px"><img src="/assets/logo-mark-dark.svg" alt="" style="height:28px;width:auto">SkinSort · Spot it. Sort it. · Team 18 · IE7374 MLOps</span><span>SkinSort is a student project (IE7374 MLOps, Team 18) built on public research datasets. It is not a medical device and does not give medical advice.</span></div></footer>
+
 </body>
 </html>
