@@ -30,13 +30,39 @@
     <div class="stat"><b id="stat-fallback">–</b><span>Cases saved while the model was down</span></div>
   </div>
 
+  <form class="toolbar" id="view" aria-label="Sort and filter the queue">
+    <label for="sort">Sort by
+      <select id="sort" name="sort">
+        <option value="recommended">Recommended order (urgency + waiting time)</option>
+        <option value="severity">Most severe first (model)</option>
+        <option value="oldest">Earliest photo first</option>
+        <option value="pain">Most pain first (0&ndash;10)</option>
+        <option value="itch">Most itch first (0&ndash;10)</option>
+      </select>
+    </label>
+    <label for="age">Age
+      <select id="age" name="age">
+        <option value="all">All ages</option>
+        <option value="0-29">Under 30</option>
+        <option value="30-44">30&ndash;44</option>
+        <option value="45-59">45&ndash;59</option>
+        <option value="60-74">60&ndash;74</option>
+        <option value="75+">75 and over</option>
+        <option value="unknown">Age not given</option>
+      </select>
+    </label>
+    <button class="btn btn-small" type="button" id="reset-view" hidden>Back to recommended order</button>
+  </form>
+  <p class="small muted" id="view-note" hidden>Showing <span id="view-shown"></span>. The number on each case
+  (#) is still its place in the recommended order.</p>
+
   <div id="message" class="status bad" role="alert" hidden></div>
   <div id="list" aria-live="polite"></div>
 </main>
 
 <script>
 var TIERS = ["urgent", "priority", "routine"];
-var ANSWERS = [["q_itch", "Itch"], ["q_grew", "Grown"], ["q_hurt", "Hurts"],
+var ANSWERS = [["q_itch", "Itch"], ["q_grew", "Grown"], ["q_hurt", "Pain"],
                ["q_changed", "Changed"], ["q_bleed", "Bled"], ["q_elevation", "Raised"]];
 var list = document.getElementById("list");
 var message = document.getElementById("message");
@@ -82,7 +108,7 @@ function days(value) {
   return value.toFixed(1) + " days";
 }
 
-function card(c, detail) {
+function card(c) {
   var box = el("article", undefined, "case" + (c.tier === "urgent" ? " is-urgent" : ""));
   var photoUrl = "/cases/" + encodeURIComponent(c.case_id) + "/photo";
 
@@ -96,9 +122,11 @@ function card(c, detail) {
 
   var info = el("div");
   var head = el("div", undefined, "case-head");
-  head.appendChild(el("span", "#" + c.position, "case-pos"));
+  var pos = el("span", "#" + c.position, "case-pos");
+  pos.title = "Place in the recommended order";
+  head.appendChild(pos);
   head.appendChild(el("span", c.tier, "badge " + c.tier));
-  if (detail && detail.scored_by === "fallback") {
+  if (c.scored_by === "fallback") {
     head.appendChild(el("span", "Model was down: queued first come, first served", "badge flag"));
   }
   info.appendChild(head);
@@ -107,13 +135,14 @@ function card(c, detail) {
   info.appendChild(el("p", "P(urgent) " + Math.round(c.p_urgent * 100) + "%  ·  waiting " + days(c.days_waiting) +
                       "  ·  sent " + submitted.toLocaleString() + "  ·  case " + c.case_id, "case-meta"));
 
-  var d = (detail && detail.details) || {};
+  var d = c.details || {};
   var answers = el("ul", undefined, "answers");
   var unanswered = 0;
   ANSWERS.forEach(function (a) {
-    var v = (d[a[0]] || "").toLowerCase();
-    if (v === "yes" || v === "no") {
-      var li = el("li"); li.appendChild(el("b", a[1] + ": ")); li.appendChild(document.createTextNode(v === "yes" ? "yes" : "no"));
+    var v = String(d[a[0]] || "").toLowerCase();
+    var shown = v === "yes" || v === "no" ? v : /^[0-9]+$/.test(v) ? v + "/10" : null;   // itch, pain: 0-10
+    if (shown) {
+      var li = el("li"); li.appendChild(el("b", a[1] + ": ")); li.appendChild(document.createTextNode(shown));
       answers.appendChild(li);
     } else { unanswered += 1; }
   });
@@ -158,21 +187,46 @@ function showStats(s) {
   document.getElementById("stat-fallback").textContent = (s.scored_by.fallback || 0) + " of " + s.received;
 }
 
+// the chosen view (sort + age), kept in this browser between visits
+var view = document.getElementById("view");
+var saved = {};
+try { saved = JSON.parse(window.localStorage.getItem("skinsort.review-view") || "{}"); } catch (e) { saved = {}; }
+if (saved.sort) { view.sort.value = saved.sort; }
+if (saved.age) { view.age.value = saved.age; }
+if (!view.sort.value) { view.sort.value = "recommended"; }      // a saved value that no longer exists
+if (!view.age.value) { view.age.value = "all"; }
+
+function describeView() {
+  var custom = view.sort.value !== "recommended" || view.age.value !== "all";
+  document.getElementById("reset-view").hidden = !custom;
+  document.getElementById("view-note").hidden = !custom;
+  var parts = [view.sort.options[view.sort.selectedIndex].text.toLowerCase()];
+  if (view.age.value !== "all") { parts.push("age " + view.age.options[view.age.selectedIndex].text.toLowerCase()); }
+  document.getElementById("view-shown").textContent = parts.join(", ");
+  window.localStorage.setItem("skinsort.review-view", JSON.stringify({ sort: view.sort.value, age: view.age.value }));
+}
+view.sort.onchange = function () { describeView(); load(); };
+view.age.onchange = function () { describeView(); load(); };
+document.getElementById("reset-view").onclick = function () {
+  view.sort.value = "recommended"; view.age.value = "all"; describeView(); load();
+};
+describeView();
+
 function load() {
-  Promise.all([getJSON("/queue"), getJSON("/queue/stats")]).then(function (results) {
+  var query = "/queue?sort=" + encodeURIComponent(view.sort.value) + "&age=" + encodeURIComponent(view.age.value);
+  Promise.all([getJSON(query), getJSON("/queue/stats")]).then(function (results) {
     var data = results[0];
     showStats(results[1]);
-    document.getElementById("count").textContent = "(" + data.open_cases + " open)";
+    var filtered = data.cases.length !== data.open_cases;
+    document.getElementById("count").textContent = "(" + data.open_cases + " open" +
+      (filtered ? ", " + data.cases.length + " shown" : "") + ")";
     document.getElementById("updated").textContent = "Updated " + new Date().toLocaleTimeString();
-    return Promise.all(data.cases.map(function (c) {
-      return getJSON("/cases/" + encodeURIComponent(c.case_id)).catch(function () { return null; });
-    })).then(function (details) {
-      list.textContent = "";
-      if (data.cases.length === 0) {
-        list.appendChild(el("div", "No cases waiting. New cases appear here as patients send them.", "empty"));
-      }
-      data.cases.forEach(function (c, i) { list.appendChild(card(c, details[i])); });
-    });
+    list.textContent = "";
+    if (data.cases.length === 0) {
+      list.appendChild(el("div", data.open_cases && filtered ? "No open cases in this age group."
+                                  : "No cases waiting. New cases appear here as patients send them.", "empty"));
+    }
+    data.cases.forEach(function (c) { list.appendChild(card(c)); });
   }).catch(function (err) {
     if (err && err.message !== "login") { warn("Could not load the queue. Check the connection and press Refresh."); }
   });

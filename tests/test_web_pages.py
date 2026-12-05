@@ -122,6 +122,7 @@ def test_review_page_is_served_to_a_logged_in_doctor():
     r = c.get("/review")
     assert r.status_code == 200
     assert "/queue" in r.text and "/decision" in r.text
+    assert 'id="sort"' in r.text and 'id="age"' in r.text          # sort and age filter
 
 
 def test_login_then_logout(monkeypatch):
@@ -134,3 +135,31 @@ def test_login_then_logout(monkeypatch):
     assert c.get("/queue").status_code == 200
     assert c.post("/logout").status_code == 200
     assert c.get("/queue").status_code == 401
+
+
+def test_patient_account_pages_are_served_with_the_sign_in_script():
+    c = client()
+    for path in ("/account", "/my-cases"):
+        page = c.get(path)
+        assert page.status_code == 200 and page.headers["content-type"].startswith("text/html")
+        assert "/auth-config.js" in page.text and "/assets/patient-auth.js" in page.text, path
+    script = c.get("/assets/patient-auth.js")
+    assert script.status_code == 200 and "PatientAuth" in script.text and "securetoken.googleapis.com" in script.text
+
+
+def test_auth_config_script_says_whether_patient_accounts_are_on(monkeypatch):
+    monkeypatch.delenv("FIREBASE_API_KEY", raising=False)
+    off = client().get("/auth-config.js")
+    assert off.headers["content-type"].startswith("text/javascript")
+    assert off.text == 'window.SKINSORT_AUTH = {"firebase": null};\n'
+    monkeypatch.setenv("FIREBASE_API_KEY", "AIza-public</script>")
+    monkeypatch.setenv("FIREBASE_PROJECT_ID", "skinsort-test")
+    on = client().get("/auth-config.js").text
+    assert '"projectId": "skinsort-test"' in on and "</script>" not in on      # escaped, cannot break a page
+
+
+def test_upload_and_landing_pages_offer_sign_in_and_my_cases():
+    c = client()
+    submit = c.get("/submit").text
+    assert "/assets/patient-auth.js" in submit and "PatientAuth.api(\"/cases\"" in submit and "/my-cases" in submit
+    assert "/assets/patient-auth.js" in c.get("/patients").text and 'href="/account"' in c.get("/").text

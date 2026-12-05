@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkinSort - my cases</title>
+<link rel="stylesheet" href="/assets/skinsort.css">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<header class="topbar"><div class="topbar-inner">
+  <a class="brand" href="/patients"><img class="brand-logo" src="/assets/logo-mark-dark.svg" alt="" width="44" height="32">SkinSort</a>
+  <div class="topbar-actions">
+    <span class="small muted" id="who"></span>
+    <a class="btn btn-small btn-primary" href="/submit">Send a photo</a>
+    <button class="btn btn-small" type="button" id="signout">Sign out</button>
+  </div>
+</div></header>
+
+<main class="mid">
+  <h1>My cases</h1>
+  <p class="lead">Every photo you have sent while signed in. A dermatologist reviews each one, and the
+  clinic contacts you about next steps.</p>
+
+  <div id="welcome" class="status ok" role="status" hidden></div>
+  <div id="verify" class="status warn" role="status" hidden>
+    <p>Please confirm your email address: we sent a link to <b id="verify-email"></b>.
+    <button class="link-button" type="button" id="resend">Send it again</button></p>
+  </div>
+  <div id="message" class="status bad" role="alert" hidden></div>
+  <div id="list" aria-live="polite"><p class="muted">Loading your cases&hellip;</p></div>
+
+  <p class="small muted" style="margin-top:2rem">If a spot bleeds heavily, grows quickly or you feel unwell,
+  contact your doctor or emergency services. Do not wait for this review.</p>
+</main>
+
+<script src="/auth-config.js"></script>
+<script src="/assets/patient-auth.js"></script>
+<script>
+var ANSWERS = [["q_itch", "Itch"], ["q_grew", "Grown"], ["q_hurt", "Pain"],
+               ["q_changed", "Changed"], ["q_bleed", "Bled"], ["q_elevation", "Raised"]];
+var list = document.getElementById("list");
+var message = document.getElementById("message");
+var photoUrls = [];
+
+function signInAgain() { window.location.replace("/account?next=/my-cases"); }
+if (!PatientAuth.enabled() || !PatientAuth.current()) { signInAgain(); }
+
+function el(tag, text, className) {
+  var node = document.createElement(tag);
+  if (text !== undefined && text !== null) { node.textContent = text; }
+  if (className) { node.className = className; }
+  return node;
+}
+
+function when(iso) {
+  return new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric",
+                                                    hour: "2-digit", minute: "2-digit" });
+}
+
+function card(c) {
+  var box = el("article", undefined, "mycase" + (c.status === "reviewed" ? " is-reviewed" : ""));
+  var img = el("img", undefined, "mycase-photo");
+  img.alt = "Your photo for case " + c.case_id;
+  box.appendChild(img);
+  // the photo needs the sign-in header, so it is fetched, not linked
+  PatientAuth.api(c.photo_url).then(function (r) { return r.ok ? r.blob() : null; }).then(function (blob) {
+    if (blob) { var url = URL.createObjectURL(blob); photoUrls.push(url); img.src = url; }
+  }).catch(function () {});
+
+  var info = el("div");
+  var head = el("div", undefined, "case-head");
+  head.appendChild(el("span", c.status === "reviewed" ? "Reviewed" : "Waiting for a dermatologist",
+                      "badge " + (c.status === "reviewed" ? "reviewed" : "waiting")));
+  info.appendChild(head);
+  info.appendChild(el("p", "Sent " + when(c.submitted_at) +
+                      (c.reviewed_at ? "  ·  reviewed " + when(c.reviewed_at) : "") +
+                      "  ·  reference " + c.case_id, "case-meta"));
+  info.appendChild(el("p", c.status === "reviewed"
+    ? "A dermatologist has reviewed your photo. The clinic will contact you about what happens next."
+    : "A dermatologist will review it. You do not need to do anything.", "mycase-note"));
+
+  var answers = el("ul", undefined, "answers");
+  ANSWERS.forEach(function (a) {
+    var v = String(c.answers[a[0]] || "");
+    if (!v) { return; }
+    var li = el("li"); li.appendChild(el("b", a[1] + ": "));
+    li.appendChild(document.createTextNode(/^[0-9]+$/.test(v) ? v + "/10" : v));
+    answers.appendChild(li);
+  });
+  if (answers.children.length) { info.appendChild(answers); }
+  box.appendChild(info);
+  return box;
+}
+
+function load() {
+  PatientAuth.api("/me/cases").then(function (r) {
+    if (!r.ok) { throw new Error("Could not load your cases. Please try again."); }
+    return r.json();
+  }).then(function (body) {
+    message.hidden = true;
+    photoUrls.forEach(URL.revokeObjectURL); photoUrls = [];
+    list.textContent = "";
+    if (!body.cases.length) {
+      var empty = el("div", undefined, "empty");
+      empty.appendChild(el("p", "You have not sent a photo while signed in yet."));
+      var go = el("a", "Send a photo", "btn btn-primary"); go.href = "/submit";
+      empty.appendChild(go);
+      list.appendChild(empty);
+      return;
+    }
+    body.cases.forEach(function (c) { list.appendChild(card(c)); });
+  }).catch(function (error) {
+    if (error.code === "SIGNED_OUT" || error.code === "SESSION_ENDED") { signInAgain(); return; }
+    message.textContent = error.message; message.hidden = false;
+  });
+}
+
+PatientAuth.api("/me").then(function (r) { return r.ok ? r.json() : null; }).then(function (me) {
+  if (!me) { return; }
+  document.getElementById("who").textContent = me.name || me.email || "";
+  if (me.email && !me.email_verified) {
+    document.getElementById("verify-email").textContent = me.email;
+    document.getElementById("verify").hidden = false;
+  }
+}).catch(function () {});
+
+if (new URLSearchParams(window.location.search).has("welcome")) {
+  var welcome = document.getElementById("welcome");
+  welcome.textContent = "Your account is ready. Photos you send while signed in will appear here.";
+  welcome.hidden = false;
+  history.replaceState(null, "", "/my-cases");
+}
+
+document.getElementById("resend").addEventListener("click", function () {
+  var button = this;
+  button.disabled = true;
+  PatientAuth.resendVerification()
+    .then(function () { button.textContent = "Sent. Check your inbox."; })
+    .catch(function (error) { button.disabled = false; message.textContent = error.message; message.hidden = false; });
+});
+
+document.getElementById("signout").addEventListener("click", function () {
+  PatientAuth.signOut();
+  window.location.replace("/account");
+});
+
+load();
+setInterval(load, 60000);
+</script>
+</body>
+</html>
