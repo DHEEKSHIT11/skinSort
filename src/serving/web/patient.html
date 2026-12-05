@@ -37,6 +37,20 @@
   .topbar-inner { max-width: 780px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
   .brand { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 800; font-size: 22px; letter-spacing: -0.02em; }
   .brand-logo { height: 40px; width: auto; }
+  .topbar-actions { display: flex; align-items: center; gap: 8px; }
+  .top-link-strong { color: var(--text) !important; border-color: #34508F !important; }
+  .account-hint { margin: -8px 0 0; font-size: 14px; color: var(--muted); }
+  .question.scaled { flex-direction: column; align-items: stretch; gap: 10px; }
+  .scale { display: flex; flex-wrap: wrap; gap: 6px; }
+  .scale label { position: relative; }
+  .scale input { position: absolute; opacity: 0; pointer-events: none; }
+  .scale span { min-width: 40px; height: 40px; padding: 0 8px; border-radius: 10px; border: 1px solid #2E447E; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; color: var(--muted); cursor: pointer; transition: background 0.15s, color 0.15s; }
+  .scale label.unsure span { padding: 0 14px; font-weight: 600; }
+  .scale span:hover { background: #142650; color: var(--text); }
+  .scale input:focus-visible + span { outline: 3px solid var(--blue-text); outline-offset: 2px; }
+  .scale input[value=""]:checked + span { background: #13224A; color: var(--text); }
+  .scale input:not([value=""]):checked + span { background: var(--blue); border-color: var(--blue); color: #FFFFFF; }
+  .scale-ends { margin: 0; font-size: 13px; color: var(--muted); }
   .top-link { color: var(--muted); text-decoration: none; font-weight: 600; font-size: 15px; padding: 10px 14px; border-radius: 999px; border: 1px solid var(--line); }
   .progress { max-width: 780px; margin: 0 auto; padding: 0 24px 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .progress span { height: 6px; border-radius: 3px; background: var(--line); transition: background 0.3s; }
@@ -138,7 +152,10 @@
 <header class="topbar">
   <div class="topbar-inner">
     <a class="brand" href="/"><img class="brand-logo" src="/assets/logo-mark-dark.svg" alt="">SkinSort</a>
-    <a class="top-link" href="/patients">How it works</a>
+    <div class="topbar-actions">
+      <a class="top-link" href="/patients">How it works</a>
+      <a class="top-link top-link-strong" href="/account?next=/submit" id="account-link">Sign in</a>
+    </div>
   </div>
   <div class="progress" aria-hidden="true"><span id="p1"></span><span id="p2"></span><span id="p3"></span></div>
 </header>
@@ -467,6 +484,8 @@ document.getElementById("send").addEventListener("click", function () {
         document.getElementById("reference").textContent = r.body.case_id;
         document.getElementById("confirm").hidden = true;
         document.getElementById("done").hidden = false;
+        document.getElementById("tracked").hidden = !signedIn;
+        document.getElementById("done-my-cases").hidden = !signedIn;
         ["p1", "p2", "p3"].forEach(function (id) { document.getElementById(id).classList.add("done"); });
       } else if (r.status === 415) {
         setStatus(status, "bad", "Please send a JPEG or PNG photo.");
