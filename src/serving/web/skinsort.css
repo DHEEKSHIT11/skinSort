@@ -498,3 +498,21 @@ div.field > label { display: block; font-weight: 600; }
 @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(127, 220, 160, 0.45); } 100% { box-shadow: 0 0 0 9px rgba(127, 220, 160, 0); } }
+
+/* ---------- home page (/) ---------- */
+.topbar-inner { padding: 0.85rem 1rem; }
+.home-hero { padding: 3.5rem 1rem 4rem; text-align: center; }
+.home-hero .hero-inner { grid-template-columns: minmax(0, 40rem); justify-content: center; }
+.home-hero .hero-lead { margin-left: auto; margin-right: auto; }
+.home-hero .actions { justify-content: center; }
+.home-logo { display: block; width: 7.5rem; height: auto; margin: 0 auto 1.5rem; }
+.home-hero + .section { padding-top: 4rem; }
+.steps.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 40rem) {
+  .steps.three { grid-template-columns: 1fr; }
+  .steps.three::before { display: none; }
+}
+.home-note { text-align: center; max-width: 36rem; margin: 2.5rem auto 0; }
+.home-logo { margin-bottom: 0.6rem; }
+.home-wordmark { margin: 0 0 1.6rem; font-size: clamp(2.2rem, 5vw, 3rem); font-weight: 800;
+                 letter-spacing: -0.02em; line-height: 1; color: var(--ink); }
