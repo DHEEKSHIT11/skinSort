@@ -5,10 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SkinSort - send a photo</title>
 <link rel="stylesheet" href="/assets/skinsort.css">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
-  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">S</span>SkinSort</a>
+  <a class="brand" href="/"><img class="brand-logo" src="/assets/logo-mark-dark.svg" alt="" width="44" height="32">SkinSort</a>
+  <div class="topbar-actions">
+    <a class="btn btn-small btn-ghost" href="/patients">How it works</a>
+  </div>
 </div></header>
 
 <main>
@@ -89,6 +93,7 @@
   </section>
 </main>
 
+<script src="/assets/photo-handoff.js"></script>
 <script>
 var QUESTIONS = [
   ["q_itch", "Does it itch?"],
@@ -253,6 +258,16 @@ document.getElementById("send").addEventListener("click", function () {
     .catch(function () { setStatus(status, "bad", "Could not reach the service. Please try again."); })
     .then(function () { button.disabled = false; });
 });
+
+// a photo already checked on /patients arrives here and runs through the same check
+if (window.PhotoHandoff) PhotoHandoff.take().then(function (file) {
+  if (!file || photoInput.files.length) { return; }
+  var photo = file instanceof File ? file : new File([file], "photo.jpg", { type: file.type || "image/jpeg" });
+  var picked = new DataTransfer();
+  picked.items.add(photo);
+  photoInput.files = picked.files;
+  photoInput.dispatchEvent(new Event("change"));
+}).catch(function () { /* nothing carried over: the patient chooses a photo here */ });
 </script>
 </body>
 </html>
