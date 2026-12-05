@@ -8,6 +8,49 @@
 <link rel="stylesheet" href="/assets/skinsort.css">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <script>document.documentElement.className += " js";</script>
+<style>
+  /* /patients hero: "your journey" (decorative). A light travels the path; each stop lights up as it arrives. */
+  .jr { min-height: 34rem; }
+  .jr-box { position: relative; width: 420px; height: 530px; }
+  .jr-path { position: absolute; inset: 0; overflow: visible; }
+  .jr-path path { fill: none; stroke-linecap: round; }
+  .jr-base { stroke: rgba(255, 255, 255, 0.95); stroke-dasharray: 1 3; stroke-width: 5; }
+  .jr-lit { stroke: var(--accent); stroke-width: 4; stroke-dasharray: 100; stroke-dashoffset: 0; filter: drop-shadow(0 0 6px rgba(77, 195, 214, 0.7)); }
+  .jr-dot { position: absolute; left: 0; top: 0; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #FFFFFF; opacity: 0;
+            box-shadow: 0 0 0 5px var(--sky), 0 0 24px 8px rgba(77, 195, 214, 0.7);
+            offset-path: path("M70,50 C70,130 350,90 350,170 C350,250 70,210 70,290 C70,370 350,330 350,410"); offset-rotate: 0deg; offset-distance: 100%; }
+  .jr-stop { position: absolute; display: flex; align-items: center; gap: 0.8rem; }
+  .jr-stop.s1 { left: 38px; top: 18px; } .jr-stop.s3 { left: 38px; top: 258px; }
+  .jr-stop.s2 { right: 38px; top: 138px; flex-direction: row-reverse; text-align: right; } .jr-stop.s4 { right: 38px; top: 378px; flex-direction: row-reverse; text-align: right; }
+  .jr-ic { width: 64px; height: 64px; flex: none; border-radius: 50%; display: grid; place-items: center; color: #FFFFFF; background: var(--accent);
+           box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.8), 0 18px 36px -14px var(--accent); }
+  .jr-ic svg { width: 1.6rem; height: 1.6rem; }
+  .jr-stop p { margin: 0; padding: 0.55rem 0.85rem; border-radius: 14px; font-size: 0.8rem; color: var(--muted); background: rgba(255, 255, 255, 0.85);
+               box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.9), 0 14px 30px -18px rgba(16, 48, 59, 0.45); }
+  .jr-stop p b { display: block; color: var(--ink); font-size: 0.92rem; }
+  .jr-ticket { position: absolute; right: 38px; top: 466px; display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.9rem; border-radius: 14px;
+               background: #FFFFFF; box-shadow: 0 20px 40px -18px rgba(16, 48, 59, 0.5); font-size: 0.8rem; color: var(--muted); }
+  .jr-ticket span { width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+  .jr-ticket svg { width: 1.1rem; height: 1.1rem; }
+  .jr-ticket p { margin: 0; } .jr-ticket b { display: block; color: var(--ink); font-size: 0.85rem; }
+  @media (max-width: 30rem) { .jr-box { transform: scale(0.78); transform-origin: top center; margin-bottom: -116px; } }
+  @media (prefers-reduced-motion: no-preference) {
+    .jr-dot { animation: jr-dot 10s cubic-bezier(.6,0,.3,1) infinite; }
+    .jr-lit { animation: jr-lit 10s cubic-bezier(.6,0,.3,1) infinite; }
+    .jr-stop.s1 .jr-ic { animation: jr-s1 10s infinite; } .jr-stop.s2 .jr-ic { animation: jr-s2 10s infinite; }
+    .jr-stop.s3 .jr-ic { animation: jr-s3 10s infinite; } .jr-stop.s4 .jr-ic { animation: jr-s4 10s infinite; }
+    .jr-ticket { animation: jr-ticket 10s infinite; }
+  }
+  /* the light pauses at each stop: 0, 33, 66, 100 percent of the way */
+  @keyframes jr-dot { 0%, 5% { offset-distance: 0%; opacity: 0; } 8% { opacity: 1; offset-distance: 0%; } 24%, 32% { offset-distance: 33.3%; } 50%, 58% { offset-distance: 66.6%; }
+                      76%, 94% { offset-distance: 100%; opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
+  @keyframes jr-lit { 0%, 6% { stroke-dashoffset: 100; } 24%, 32% { stroke-dashoffset: 66.7; } 50%, 58% { stroke-dashoffset: 33.4; } 76%, 94% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 100; } }
+  @keyframes jr-s1 { 0%, 5% { background: #9CC7CC; transform: none; } 8% { background: var(--accent); transform: scale(1.15); } 12%, 95% { background: var(--accent); transform: none; } 100% { background: #9CC7CC; } }
+  @keyframes jr-s2 { 0%, 22% { background: #9CC7CC; transform: none; } 25% { background: var(--accent); transform: scale(1.15); } 29%, 95% { background: var(--accent); transform: none; } 100% { background: #9CC7CC; } }
+  @keyframes jr-s3 { 0%, 48% { background: #9CC7CC; transform: none; } 51% { background: var(--accent); transform: scale(1.15); } 55%, 95% { background: var(--accent); transform: none; } 100% { background: #9CC7CC; } }
+  @keyframes jr-s4 { 0%, 74% { background: #9CC7CC; transform: none; } 77% { background: var(--accent); transform: scale(1.15); } 81%, 95% { background: var(--accent); transform: none; } 100% { background: #9CC7CC; } }
+  @keyframes jr-ticket { 0%, 78% { opacity: 0; transform: translateY(-14px) scale(0.95); } 84%, 95% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+</style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
@@ -64,30 +107,18 @@
         emergency services.</span></p>
       </div>
 
-      <div class="hero-visual" aria-hidden="true">
-        <div class="ring"></div>
-        <div class="ring r2"></div>
-        <div class="device"><div class="device-screen">
-          <div class="screen-top"><b>Photo check</b><span>Step 1 of 3</span></div>
-          <div class="scan">
-            <div class="skin"><div class="mole"></div></div>
-            <div class="scan-frame"></div>
-            <div class="beam"></div>
-          </div>
-          <ul class="checks">
-            <li><i>&#10003;</i>In focus<small>sharp edges</small></li>
-            <li><i>&#10003;</i>Good light<small>not too dark</small></li>
-            <li><i>&#10003;</i>Big enough<small>clear detail</small></li>
-          </ul>
-          <div class="screen-btn">Review my answers</div>
-        </div></div>
-        <div class="float-card fc-1">
-          <span class="dot"><svg class="i"><use href="#i-shield"/></svg></span>
-          <div><b>Checked in seconds</b><span>Focus, light and size, before you send</span></div>
-        </div>
-        <div class="float-card fc-2">
-          <span class="dot green"><svg class="i"><use href="#i-check"/></svg></span>
-          <div><b>Sent to a dermatologist</b><span>Reference 3f9a1c07b2e4</span></div>
+      <div class="hero-visual jr" aria-hidden="true">
+        <div class="jr-box">
+          <svg class="jr-path" viewBox="0 0 420 470" width="420" height="470">
+            <path class="jr-base" pathLength="100" d="M70,50 C70,130 350,90 350,170 C350,250 70,210 70,290 C70,370 350,330 350,410"/>
+            <path class="jr-lit" pathLength="100" d="M70,50 C70,130 350,90 350,170 C350,250 70,210 70,290 C70,370 350,330 350,410"/>
+          </svg>
+          <i class="jr-dot"></i>
+          <div class="jr-stop s1"><span class="jr-ic"><svg class="i"><use href="#i-camera"/></svg></span><p><b>Take a photo</b>We check it first</p></div>
+          <div class="jr-stop s2"><span class="jr-ic"><svg class="i"><use href="#i-list"/></svg></span><p><b>Six quick answers</b>&ldquo;Not sure&rdquo; is fine</p></div>
+          <div class="jr-stop s3"><span class="jr-ic"><svg class="i"><use href="#i-check"/></svg></span><p><b>Sent to the clinic</b>Kept private</p></div>
+          <div class="jr-stop s4"><span class="jr-ic"><svg class="i"><use href="#i-steth"/></svg></span><p><b>A dermatologist reviews it</b>Follow it in My cases</p></div>
+          <div class="jr-ticket"><span><svg class="i"><use href="#i-ticket"/></svg></span><p><b>Your reference</b>3f9a1c07b2e4</p></div>
         </div>
       </div>
     </div>
