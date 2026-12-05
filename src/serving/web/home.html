@@ -3,175 +3,501 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SkinSort · skin concerns, seen in the right order</title>
+<title>SkinSort · spot it, sort it</title>
+<meta name="description" content="Send one photo and answer six short questions. A dermatologist reviews every case, most urgent first.">
 <link rel="icon" href="/assets/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
 <style>
   :root {
-    --bg: #050B1A;
-    --card: #0C1833;
-    --line: #1F3060;
-    --text: #EAF0FD;
-    --muted: #A3B3D6;
-    --blue: #2563EB;
-    --blue-text: #8FB3FF;
-    --urgent: #FF6B5E;
-    --priority: #FFB547;
-    --routine: #5B9BFF;
-    --urgent-rgb: 255, 107, 94;
+    color-scheme: light;
+    --bg: #E8F4F6; --bg-2: #D9EEF1;
+    --glass: rgba(255, 255, 255, 0.62); --glass-edge: rgba(255, 255, 255, 0.9);
+    --ink: #10303B; --muted: #4F6E78; --line: rgba(28, 74, 87, 0.12);
+    --navy: #0E2A35; --navy-2: #133A47;
+    --teal: #17808A; --teal-hover: #126A73; --sky: #4DC3D6; --deep: #1C6670;
+    /* triage tiers: the same three words the dermatologist sees */
+    --urgent: #E5544B; --priority: #E39B2E; --routine: #2A9AA3;
+    --urgent-soft: #FDE4E2; --priority-soft: #FCF0D9; --routine-soft: #DAF1F3;
+    --urgent-ink: #A52A21; --priority-ink: #7A5200; --routine-ink: #115E66;
+    --amber: #A86400;
     --font: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+    --ease: cubic-bezier(.22, .8, .2, 1);
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 16px; line-height: 1.5; }
-  a { color: var(--blue-text); }
-  :focus-visible { outline: 3px solid var(--blue-text); outline-offset: 3px; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; color: var(--ink); font: 16px/1.55 var(--font); -webkit-font-smoothing: antialiased; overflow-x: clip;
+         background: linear-gradient(180deg, #E8F4F6 0%, #DFF1F4 45%, #E8F4F6 100%); }
+  a { color: var(--teal); text-underline-offset: 3px; }
+  :focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; border-radius: 8px; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-  /* Background: dot grid + light, kept behind everything */
-  .hero-bg {
-    position: relative; overflow: hidden;
+  /* ---------- intro: the logo, then a scan line lifts it away ---------- */
+  .intro { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; cursor: pointer;
+           background: linear-gradient(150deg, #CFEBF0, #E8F4F6); animation: introOut 0.9s 1.9s cubic-bezier(.7,0,.2,1) forwards; }
+  .intro::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--sky);
+                  box-shadow: 0 0 18px var(--sky); opacity: 0; animation: introEdge 0.9s 1.9s cubic-bezier(.7,0,.2,1) forwards; }
+  .intro-mark { display: grid; justify-items: center; gap: 14px; }
+  .intro-mark img { width: min(220px, 50vw); height: auto; opacity: 0; transform: scale(.85); animation: pop 0.8s 0.1s var(--ease) forwards; }
+  .intro-mark b { font-size: clamp(30px, 6vw, 44px); font-weight: 800; letter-spacing: -0.04em; opacity: 0; animation: up 0.6s 0.6s var(--ease) forwards; }
+  .intro-mark span { font-weight: 700; color: var(--teal); opacity: 0; animation: up 0.6s 0.9s var(--ease) forwards; }
+  @keyframes pop { to { opacity: 1; transform: none; } }
+  @keyframes up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes introOut { to { clip-path: inset(0 0 100% 0); } }
+  @keyframes introEdge { 0% { opacity: 1; bottom: 0; } 100% { opacity: 1; bottom: 100%; } }
+
+  /* ---------- navy pill header (the light-camera logo is made for navy) ---------- */
+  .top { position: fixed; z-index: 50; left: 2.5vw; right: 2.5vw; top: 14px; display: flex; align-items: center;
+         justify-content: space-between; gap: 16px; padding: 10px 12px 10px 20px; border-radius: 999px;
+         background: rgba(255, 255, 255, 0.7); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5);
+         box-shadow: inset 0 0 0 1px var(--glass-edge), 0 14px 40px -20px rgba(16, 48, 59, 0.35); transition: background .3s; }
+  .top.scrolled { background: rgba(255, 255, 255, 0.86); }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 800; font-size: 20px; letter-spacing: -0.03em; }
+  .brand img, .brand .logo-svg { height: 32px; width: auto; flex: none; display: block; }
+  footer .brand { color: #FFFFFF; }
+  .nav { display: flex; align-items: center; gap: 4px; }
+  .nav a { color: var(--muted); text-decoration: none; font-weight: 600; font-size: 14.5px; padding: 9px 12px; border-radius: 999px; transition: background .25s, color .25s; }
+  .nav a:hover { color: var(--teal); background: rgba(23, 128, 138, 0.1); }
+  .nav .login { color: var(--ink); background: rgba(255, 255, 255, 0.75); box-shadow: inset 0 0 0 1px var(--glass-edge), 0 4px 12px -8px rgba(16, 48, 59, .3); margin-left: 6px; }
+  .nav .send { color: #FFFFFF; background: var(--teal); margin-left: 4px; box-shadow: 0 10px 22px -12px var(--teal); }
+  .nav .send:hover { background: var(--teal-hover); color: #FFFFFF; }
+  @media (max-width: 900px) { .nav .hide-sm { display: none; } }
+  @media (max-width: 560px) { .nav .login { display: none; } .brand { font-size: 18px; } }
+
+  /* ---------- hero: a rounded aqua card ---------- */
+  .hero-card { position: relative; margin: 8px 1.5vw 0; border-radius: 40px; overflow: hidden; isolation: isolate;
+               background: linear-gradient(150deg, #CFEBF0 0%, #E6F5F8 45%, #BFE4EB 100%);
+               box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7), 0 40px 80px -50px rgba(16, 48, 59, 0.45); }
+  #bgfx { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+  .hero { max-width: 1240px; margin: 0 auto; padding: 128px 32px 40px; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 48px; align-items: center; }
+  .kicker { display: inline-flex; align-items: center; gap: 10px; margin: 0 0 20px; padding: 7px 14px 7px 10px; border-radius: 999px; font-size: 14px; font-weight: 600;
+            background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-edge); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .kicker i { width: 9px; height: 9px; border-radius: 50%; background: var(--routine); animation: live 1.8s infinite; }
+  @keyframes live { 0% { box-shadow: 0 0 0 0 rgba(42, 154, 163, .6); } 100% { box-shadow: 0 0 0 11px rgba(42, 154, 163, 0); } }
+  h1 { margin: 0; font-size: clamp(56px, 8.2vw, 124px); line-height: .92; letter-spacing: -0.055em; font-weight: 800; }
+  h1 span { display: block; white-space: nowrap; }
+  h1 .sort { background: linear-gradient(100deg, var(--sky) 0%, var(--routine) 40%, var(--deep) 70%, var(--sky) 100%); background-size: 220% 100%;
+             -webkit-background-clip: text; background-clip: text; color: transparent; animation: sheen 8s linear infinite; }
+  @keyframes sheen { to { background-position: -220% 0; } }
+  .lede { margin: 22px 0 26px; font-size: 19px; color: var(--muted); max-width: 33em; }
+
+  .doors { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 680px; }
+  .door { --c: var(--teal); position: relative; padding: 20px; border-radius: 26px; isolation: isolate; overflow: hidden;
+          background: var(--glass); -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3);
+          box-shadow: inset 0 0 0 1px var(--glass-edge), 0 24px 50px -32px rgba(16, 48, 59, .4); transition: transform .5s var(--ease), box-shadow .4s; }
+  .door.derm { --c: var(--navy-2); }
+  .door::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; z-index: -1;
+                  background: conic-gradient(from var(--ang, 0deg), transparent 0 72%, var(--c) 88%, transparent 100%);
+                  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+                  animation: spin 5s linear infinite; opacity: .85; }
+  .door.derm::before { animation-duration: 6s; animation-direction: reverse; }
+  .door::after { content: ""; position: absolute; inset: 0; z-index: -1; opacity: 0; transition: opacity .4s;
+                 background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), rgba(77, 195, 214, .22), transparent 70%); }
+  .door:hover::after { opacity: 1; }
+  @property --ang { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+  @keyframes spin { to { --ang: 360deg; } }
+  .door-ico { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; margin-bottom: 12px; color: var(--c);
+              background: rgba(255, 255, 255, .8); box-shadow: inset 0 0 0 1px var(--glass-edge), 0 8px 18px -10px rgba(16, 48, 59, .35); }
+  .door-ico svg { width: 22px; height: 22px; }
+  .door h2 { margin: 0 0 4px; font-size: 18px; letter-spacing: -0.02em; }
+  .door p { margin: 0 0 16px; font-size: 14.5px; color: var(--muted); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 22px; border-radius: 999px;
+         font: 700 15.5px var(--font); text-decoration: none; border: 0; cursor: pointer; transition: transform .35s var(--ease), box-shadow .35s, background .25s; }
+  .btn-primary { background: var(--teal); color: #FFFFFF; box-shadow: 0 12px 26px -14px var(--teal); }
+  .btn-primary:hover { background: var(--teal-hover); box-shadow: 0 18px 36px -14px var(--teal); }
+  .btn-navy { background: var(--navy-2); color: #FFFFFF; box-shadow: 0 12px 26px -14px var(--navy); }
+  .btn-navy:hover { background: var(--navy); }
+  .btn-ghost { background: rgba(255, 255, 255, .6); color: var(--ink); box-shadow: inset 0 0 0 1px var(--glass-edge); }
+  .btn-ghost:hover { background: #FFFFFF; }
+  .btn svg { width: 18px; height: 18px; }
+  .links { margin: 18px 0 0; font-size: 14.5px; color: var(--muted); }
+  .safety { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 0; font-size: 14px; color: var(--muted); max-width: 40em; }
+  .safety svg { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--amber); }
+
+
+  /* ---------- the phone: photo check, then the photo flies to the top tier ---------- */
+  .hero-visual { position: relative; width: 100%; max-width: 600px; justify-self: center;
+    --cyan: #17808A; --aqua: #16917A; --lc: #1C4A57; --t1: #4DC3D6; --t2: #2A9AA3; --t3: #1C6670; --on-c: #FFFFFF;
+    --phone-bg: #FFFFFF; --phone-frame: #E4F1F4; --bg: #E8F4F6; }
+  .rig-wrap { position: relative; width: 100%; aspect-ratio: 560 / 640; }
+  .rig { position: absolute; left: 0; top: 0; width: 560px; height: 640px; transform-origin: 0 0; perspective: 1400px; }
+  /* ============ Rig (phone + tiers) ============ */
+  .orbit{position:absolute; left:-90px; top:-20px; width:520px; height:680px; pointer-events:none}
+  .orbit circle{fill:none; stroke:var(--cyan); stroke-opacity:.18}
+  .orbit .o1{stroke-dasharray:3 9; animation:rot 40s linear infinite; transform-origin:260px 340px}
+  .orbit .o2{stroke-dasharray:60 30 4 30; stroke-opacity:.28; animation:rot 26s linear infinite reverse; transform-origin:260px 340px}
+  @keyframes rot{to{transform:rotate(360deg)}}
+  .tilt3d{position:absolute; inset:0; transform-style:preserve-3d; transition:transform .2s linear}
+  .phone{position:absolute; left:40px; top:50px; width:260px; height:530px; transform-style:preserve-3d; animation:floaty 7s ease-in-out infinite}
+  @keyframes floaty{0%,100%{transform:translateY(0) rotateZ(-1deg)}50%{transform:translateY(-14px) rotateZ(1deg)}}
+  .phone-body{position:absolute; inset:0; border-radius:42px; background:var(--phone-bg); 
+    box-shadow:0 0 0 1px color-mix(in srgb, var(--lc) 28%, transparent), 0 0 0 7px var(--phone-frame), 0 0 0 8px color-mix(in srgb, var(--lc) 20%, transparent), 0 60px 120px -20px rgba(0,0,0,.7), 0 0 90px -10px color-mix(in srgb, var(--cyan) 35%, transparent)}
+  .notch{position:absolute; top:12px; left:50%; width:78px; height:22px; margin-left:-39px; border-radius:14px; background:var(--phone-frame)}
+  .ph-head{position:absolute; top:44px; left:16px; right:16px; display:flex; justify-content:space-between; font-size:13px; font-weight:700}
+  .ph-head span:last-child{font-weight:500; color:var(--muted)}
+  .vf{position:absolute; top:72px; left:16px; width:228px; height:228px; border-radius:20px; overflow:hidden; box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--cyan) 35%, transparent)}
+  .skin{position:absolute; inset:0;
     background:
-      radial-gradient(600px 420px at 78% 42%, rgba(37, 99, 235, 0.28), transparent 70%),
-      radial-gradient(420px 300px at 86% 30%, rgba(var(--urgent-rgb), 0.14), transparent 70%),
-      radial-gradient(700px 500px at 0% 0%, rgba(37, 99, 235, 0.14), transparent 70%),
-      var(--bg);
-  }
-  .hero-bg::before {
-    content: ""; position: absolute; inset: 0; pointer-events: none;
-    background-image: radial-gradient(rgba(143, 179, 255, 0.16) 1px, transparent 1px);
-    background-size: 26px 26px;
-    -webkit-mask-image: radial-gradient(ellipse 80% 70% at 60% 40%, #000 30%, transparent 80%);
-            mask-image: radial-gradient(ellipse 80% 70% at 60% 40%, #000 30%, transparent 80%);
-  }
-  .hero-bg::after {
-    content: ""; position: absolute; top: -20%; right: 18%; width: 2px; height: 140%; pointer-events: none;
-    background: linear-gradient(transparent, rgba(143, 179, 255, 0.25), transparent);
-    transform: rotate(18deg); box-shadow: 120px 0 0 rgba(143, 179, 255, 0.08), 240px 0 0 rgba(143, 179, 255, 0.05);
-  }
+      radial-gradient(ellipse calc(18% * var(--ls,1)) calc(15% * var(--ls,1)) at 54% 47%, #2E1C12 0 55%, transparent 100%),
+      radial-gradient(ellipse calc(24% * var(--ls,1)) calc(21% * var(--ls,1)) at 49% 52%, #4A2E1D 0 50%, rgba(74,46,29,.5) 75%, transparent 100%),
+      radial-gradient(circle at 30% 25%, rgba(255,230,210,.35), transparent 45%),
+      repeating-radial-gradient(circle at 70% 80%, rgba(120,70,40,.05) 0 2px, transparent 2px 5px),
+      linear-gradient(140deg,#DDAA87,#C48B67 60%,#B67C59)}
+  .vf-grid{position:absolute; inset:0; background-image:linear-gradient(color-mix(in srgb, var(--cyan) 18%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--cyan) 18%, transparent) 1px, transparent 1px); background-size:76px 76px; background-position:-1px -1px; mix-blend-mode:screen}
+  .trace{position:absolute; inset:0}
+  .trace path{fill:none; stroke:var(--aqua); stroke-width:2.2; stroke-dasharray:300; filter:drop-shadow(0 0 4px var(--aqua)); animation:trace 3.2s linear infinite}
+  @keyframes trace{from{stroke-dashoffset:300}to{stroke-dashoffset:-300}}
+  .c{position:absolute; width:26px; height:26px; border:3px solid var(--cyan); filter:drop-shadow(0 0 6px var(--cyan)); animation:breathe 2.2s ease-in-out infinite}
+  .c.tl{left:28px; top:28px; border-right:0; border-bottom:0; border-radius:8px 0 0 0; --mx:6px; --my:6px}
+  .c.tr{right:28px; top:28px; border-left:0; border-bottom:0; border-radius:0 8px 0 0; --mx:-6px; --my:6px}
+  .c.bl{left:28px; bottom:28px; border-right:0; border-top:0; border-radius:0 0 0 8px; --mx:6px; --my:-6px}
+  .c.br{right:28px; bottom:28px; border-left:0; border-top:0; border-radius:0 0 8px 0; --mx:-6px; --my:-6px}
+  @keyframes breathe{50%{transform:translate(var(--mx),var(--my))}}
+  .scanline{position:absolute; left:-10%; right:-10%; top:0; height:3px; background:var(--cyan); box-shadow:0 0 18px 4px var(--cyan); animation:sweep 2.4s cubic-bezier(.45,0,.55,1) infinite alternate}
+  .scanline::before{content:""; position:absolute; left:0; right:0; bottom:3px; height:70px; background:linear-gradient(transparent, color-mix(in srgb, var(--cyan) 35%, transparent))}
+  .scanline::after{content:""; position:absolute; left:0; right:0; top:3px; height:70px; background:linear-gradient(color-mix(in srgb, var(--cyan) 35%, transparent), transparent)}
+  @keyframes sweep{from{transform:translateY(-2px)}to{transform:translateY(226px)}}
+  .hud{position:absolute; padding:4px 8px; border-radius:7px; font-size:10.5px; font-weight:700; color:var(--ink); background:color-mix(in srgb, var(--bg) 62%, transparent); backdrop-filter:blur(4px); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--cyan) 30%, transparent)}
+  .hud b{color:var(--aqua); font-variant-numeric:tabular-nums}
+  .hud.h1{left:10px; top:10px} .hud.h2{right:10px; top:10px} .hud.h3{left:10px; bottom:10px}
+  .ph-checks{position:absolute; top:316px; left:16px; right:16px; margin:0; padding:0; list-style:none}
+  .ph-checks li{display:flex; align-items:center; gap:10px; height:40px; margin-bottom:8px; padding:0 12px; border-radius:12px; font-size:13px; font-weight:700;
+    background:color-mix(in srgb, var(--lc) 6%, transparent); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--lc) 12%, transparent); opacity:.45; transition:opacity .4s, box-shadow .4s, background .4s}
+  .ph-checks small{margin-left:auto; font-size:11px; font-weight:500; color:var(--muted)}
+  .ph-checks li.on{opacity:1; background:color-mix(in srgb, var(--aqua) 8%, transparent); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--aqua) 40%, transparent)}
+  .dot{position:relative; flex:none; width:18px; height:18px; border-radius:50%; box-shadow:inset 0 0 0 1.5px var(--muted); transition:background .3s, box-shadow .3s, transform .4s var(--ease)}
+  .dot::after{content:""; position:absolute; left:6px; top:3px; width:4px; height:8px; border:solid var(--on-c); border-width:0 2px 2px 0; transform:rotate(45deg) scale(0); transition:transform .3s .1s var(--ease)}
+  li.on .dot{background:var(--aqua); box-shadow:0 0 12px var(--aqua); transform:scale(1.1)}
+  li.on .dot::after{transform:rotate(45deg) scale(1)}
+  .ph-btn{position:absolute; left:16px; right:16px; bottom:22px; height:48px; border-radius:14px; display:grid; place-items:center; font-size:14px; font-weight:800;
+    background:color-mix(in srgb, var(--cyan) 20%, transparent); color:var(--ink); transition:background .4s, color .4s, box-shadow .4s}
+  .ph-btn.ready{background:var(--cyan); color:var(--on-c); box-shadow:0 0 30px -4px var(--cyan)}
+  .streams{position:absolute; left:0; top:0; overflow:visible; pointer-events:none}
+  .streams .base{fill:none; stroke-width:6; stroke-opacity:.18; stroke-linecap:round}
+  .streams .flow{fill:none; stroke-width:3; stroke-linecap:round; stroke-dasharray:4 14; animation:flow .9s linear infinite; filter:drop-shadow(0 0 5px currentColor)}
+  @keyframes flow{to{stroke-dashoffset:-18}}
+  .tiers{position:absolute; left:380px; top:150px; width:160px; height:260px; transform-style:preserve-3d; transform:rotateY(-26deg) rotateX(8deg)}
+  .tier{position:absolute; left:0; width:140px; height:70px; border-radius:6px; transform-style:preserve-3d; transition:box-shadow .5s}
+  .tier .side{position:absolute; top:0; right:0; width:22px; height:100%; transform-origin:100% 50%; transform:rotateY(-90deg); background:inherit; filter:brightness(.55)}
+  .tier.k0{top:0; background:var(--t1)} .tier.k1{top:85px; background:var(--t2)} .tier.k2{top:170px; background:var(--t3)}
+  .tier.ping{box-shadow:0 0 50px 6px var(--t1)}
+  .tier .chip{position:absolute; top:20px; width:30px; height:30px; border-radius:6px; background:rgba(255,255,255,.3); transition:transform .6s var(--ease)}
+  .tier-label{position:absolute; left:2px; top:-30px; font-size:12px; font-weight:800; color:var(--t1); white-space:nowrap}
+  .flychip{position:absolute; left:148px; top:197px; width:44px; height:38px; border-radius:7px; overflow:hidden; opacity:0; box-shadow:0 0 0 2px var(--cyan), 0 0 24px var(--cyan)}
+  .flychip.go{animation:fly 1.5s cubic-bezier(.6,0,.3,1) forwards}
+  .flychip .skin{--ls:1.4}
+  @keyframes fly{0%{opacity:0; transform:translate(0,0) scale(1.8)}15%{opacity:1; transform:translate(0,0) scale(1)}55%{transform:translate(140px,-110px) scale(.9) rotate(-8deg)}100%{opacity:1; transform:translate(250px,-26px) scale(.72)}}
+  .glass{position:absolute; display:flex; align-items:center; gap:10px; padding:11px 14px; border-radius:14px; font-size:12.5px; font-weight:700; white-space:nowrap;
+    background:color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--lc) 25%, transparent), 0 20px 40px -12px rgba(0,0,0,.6)}
+  .glass small{display:block; font-weight:500; color:var(--muted); font-size:11px}
+  .glass .gi{width:28px; height:28px; border-radius:9px; display:grid; place-items:center; background:color-mix(in srgb, var(--aqua) 15%, transparent); color:var(--aqua)}
+  .glass .gi svg{width:16px; height:16px}
+  .g1{left:-34px; top:160px; animation:floaty 6s -2s ease-in-out infinite}
+  .g2{left:236px; top:556px; opacity:0; transform:translateY(12px) scale(.96); transition:opacity .5s, transform .6s var(--ease)}
+  .g2.show{opacity:1; transform:none}
+  .g2 .gi{background:color-mix(in srgb, var(--cyan) 15%, transparent); color:var(--cyan)}
 
-  /* Header */
-  .top { position: relative; z-index: 2; max-width: 1200px; margin: 0 auto; padding: 18px 32px; display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
-  .brand { display: flex; align-items: center; gap: 12px; color: var(--text); text-decoration: none; font-weight: 800; font-size: 26px; letter-spacing: -0.02em; }
-  .brand img { height: 52px; width: auto; }
-  .nav { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
-  .nav a { color: var(--muted); text-decoration: none; font-weight: 600; font-size: 15px; }
-  .nav a:hover { color: var(--text); }
-  .nav .login { color: var(--text); border: 1px solid #34508F; padding: 10px 16px; border-radius: 999px; }
+  .phone-body { box-shadow: 0 0 0 1px rgba(16,48,59,.1), 0 0 0 7px var(--phone-frame), 0 0 0 8px rgba(255,255,255,.9), 0 60px 110px -40px rgba(16,48,59,.45); }
+  .vf { border-radius: 22px; box-shadow: none; }
+  .vf-grid { display: none; }
+  .orbit circle { stroke: #FFFFFF; stroke-opacity: .8; }
+  .scanline { height: 3px; border-radius: 3px; background: var(--t1); box-shadow: 0 0 18px 3px color-mix(in srgb, var(--t1) 70%, transparent); }
+  .scanline::before { background: linear-gradient(transparent, color-mix(in srgb, var(--t1) 35%, transparent)); }
+  .scanline::after { background: linear-gradient(color-mix(in srgb, var(--t1) 35%, transparent), transparent); }
+  .c { border-color: #FFFFFF; filter: drop-shadow(0 2px 5px rgba(16,48,59,.3)); }
+  .trace path { stroke: #FFFFFF; stroke-width: 2; filter: drop-shadow(0 1px 3px rgba(16,48,59,.35)); }
+  .hud { border-radius: 999px; padding: 4px 10px; background: rgba(255,255,255,.9); box-shadow: 0 4px 12px -4px rgba(16,48,59,.3); }
+  .hud b { color: var(--cyan); }
+  li.on .dot { box-shadow: none; }
+  .ph-checks li, .ph-btn { border-radius: 999px; }
+  .ph-btn.ready { box-shadow: 0 10px 22px -12px var(--cyan); }
+  .glass { background: rgba(255,255,255,.72); box-shadow: inset 0 0 0 1px var(--glass-edge), 0 24px 44px -22px rgba(16,48,59,.4); border-radius: 20px; }
+  .glass .gi { border-radius: 50%; }
+  .streams .flow { filter: none; }
+  .tier { border-radius: 10px; } .tier.ping { box-shadow: 0 0 0 6px rgba(255,255,255,.8), 0 0 0 8px var(--t1); }
+  .tier-label { color: var(--t3); }
+  .flychip { box-shadow: 0 0 0 3px #FFFFFF, 0 10px 24px rgba(16,48,59,.3); }
 
-  /* Hero */
-  .hero { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 56px 32px 72px; display: flex; flex-wrap: wrap; align-items: center; gap: 56px; }
-  .lockup { display: flex; align-items: center; gap: 16px; }
-  .lockup img { height: 76px; width: auto; }
-  .lockup span { font-size: 44px; font-weight: 800; letter-spacing: -0.03em; }
-  .hero-copy { flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
-  .pill { align-self: flex-start; display: inline-flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 999px; border: 1px solid #2B4380; background: rgba(12, 24, 51, 0.7); color: var(--muted); font-size: 14px; font-weight: 600; }
-  .pill i { width: 8px; height: 8px; border-radius: 4px; background: var(--urgent); box-shadow: 0 0 0 4px rgba(var(--urgent-rgb), 0.2); }
-  h1 { margin: 0; font-size: clamp(42px, 5.6vw, 72px); line-height: 1.02; letter-spacing: -0.035em; font-weight: 800; }
-  h1 span { display: block; background: linear-gradient(90deg, #8FB3FF, #5B9BFF 60%, #A88BFF); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .lede { margin: 0; font-size: 19px; color: var(--muted); max-width: 52ch; }
-  .cta { display: flex; gap: 12px; flex-wrap: wrap; }
-  .btn { min-height: 54px; padding: 0 26px; border-radius: 999px; font: 700 17px var(--font); display: inline-flex; align-items: center; gap: 10px; text-decoration: none; border: 2px solid transparent; }
-  .btn-primary { background: var(--blue); color: #FFFFFF; box-shadow: 0 10px 30px rgba(37, 99, 235, 0.35); }
-  .btn-primary:hover { background: #3B74F0; }
-  .btn-ghost { color: var(--text); border-color: #34508F; background: rgba(12, 24, 51, 0.6); }
-  .btn-ghost:hover { border-color: var(--blue-text); }
-  .small { font-size: 14px; color: var(--muted); margin: -8px 0 0; }
+  /* ---------- for dermatologists: the live queue ---------- */
+  .derm-sec { max-width: 1240px; margin: 0 auto; padding: 40px 32px 60px; display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 56px; align-items: center; }
+  .derm-copy h2 { margin: 0 0 16px; font-size: clamp(34px, 4.6vw, 60px); line-height: 1.02; letter-spacing: -0.045em; }
+  .derm-copy p:not(.eyebrow) { margin: 0 0 26px; color: var(--muted); font-size: 18px; max-width: 30em; }
+  @media (max-width: 1000px) { .derm-sec { grid-template-columns: 1fr; gap: 30px; } }
+  @media (max-width: 720px) { .derm-sec { padding: 30px 20px 40px; } }
 
-  /* Queue visual */
-  .visual { flex: 1 1 400px; min-width: 0; position: relative; }
-  .panel { background: rgba(12, 24, 51, 0.85); border: 1px solid #263C74; border-radius: 26px; padding: 22px; box-shadow: 0 30px 80px rgba(2, 6, 16, 0.6); backdrop-filter: blur(6px); }
+  /* ---------- the live example queue (filled by the script below) ---------- */
+  .visual { position: relative; padding-top: 58px; }
+  .panel { position: relative; padding: 22px; border-radius: 30px; background: rgba(255, 255, 255, .62);
+           -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3);
+           box-shadow: inset 0 0 0 1px var(--glass-edge), 0 40px 80px -40px rgba(16, 48, 59, .45); overflow: hidden; }
+  .panel::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--sky);
+                  box-shadow: 0 0 16px 3px rgba(77, 195, 214, .55); animation: sweep 5s cubic-bezier(.45,0,.55,1) infinite alternate; pointer-events: none; }
+  @keyframes sweep { to { top: 100%; } }
   .panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
   .panel-head b { font-size: 15px; }
   .live { font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; }
-  .live i { width: 8px; height: 8px; border-radius: 4px; background: #3DDC97; }
+  .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--routine); animation: live 1.8s infinite; }
   .queue { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-  .case { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px; background: #0F1F45; border: 1px solid #22386C; }
+  .queue li { list-style: none; will-change: transform; transition: opacity .35s, transform .35s; }
+  .queue li.leaving { opacity: 0; transform: translateX(40px); }
+  .case { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 18px; background: rgba(255, 255, 255, .85);
+          box-shadow: inset 0 0 0 1px var(--glass-edge), 0 10px 24px -18px rgba(16, 48, 59, .4); }
   .case .bar { width: 6px; align-self: stretch; border-radius: 3px; }
   .case .info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .case .info b { font-size: 15px; }
   .case .info span { font-size: 13px; color: var(--muted); }
-  .tag { font-size: 12px; font-weight: 800; padding: 6px 10px; border-radius: 999px; color: #0B1020; white-space: nowrap; }
-  .t-urgent .bar, .t-urgent .tag { background: var(--urgent); }
-  .t-priority .bar, .t-priority .tag { background: var(--priority); }
-  .t-routine .bar, .t-routine .tag { background: var(--routine); }
-  .t-urgent { border-color: rgba(var(--urgent-rgb), 0.6); background: #1F1940; }
-  .case .info .moved { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; color: #0B1020; background: var(--urgent); vertical-align: 2px; }
-  .queue li { list-style: none; will-change: transform; }
-  .queue li { transition: opacity 0.35s, transform 0.35s; }
-  .queue li.leaving { opacity: 0; transform: translateX(40px); }
-  .visual { padding-top: 58px; }
+  .tag { font-size: 12px; font-weight: 800; padding: 6px 11px; border-radius: 999px; white-space: nowrap; }
+  .t-urgent .bar { background: var(--urgent); } .t-urgent .tag { background: var(--urgent-soft); color: var(--urgent-ink); }
+  .t-priority .bar { background: var(--priority); } .t-priority .tag { background: var(--priority-soft); color: var(--priority-ink); }
+  .t-routine .bar { background: var(--routine); } .t-routine .tag { background: var(--routine-soft); color: var(--routine-ink); }
+  .t-urgent { box-shadow: inset 0 0 0 1.5px rgba(229, 84, 75, .45), 0 14px 30px -18px rgba(229, 84, 75, .5); }
   .notifs { position: absolute; top: 0; left: 0; right: 0; height: 46px; display: flex; justify-content: flex-end; align-items: center; pointer-events: none; z-index: 3; }
   .notifs .notif { position: absolute; right: 0; max-width: 100%; }
-  .notif { display: flex; align-items: center; gap: 9px; padding: 8px 12px; border-radius: 14px; background: rgba(22, 40, 84, 0.55); -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); border: 1px solid rgba(143, 179, 255, 0.25); box-shadow: 0 12px 30px rgba(2, 6, 16, 0.4); font-size: 13px; font-weight: 600; white-space: nowrap; flex: 0 0 auto; opacity: 0; transform: translateX(16px); transition: opacity 0.3s, transform 0.35s cubic-bezier(.2,.9,.3,1.2); }
+  .notif { display: flex; align-items: center; gap: 9px; padding: 9px 14px; border-radius: 999px; background: rgba(255, 255, 255, .82);
+           -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: inset 0 0 0 1px var(--glass-edge), 0 12px 30px -14px rgba(16, 48, 59, .45);
+           font-size: 13px; font-weight: 700; white-space: nowrap; opacity: 0; transform: translateX(16px); transition: opacity .3s, transform .35s cubic-bezier(.2,.9,.3,1.2); }
   .notif.show { opacity: 1; transform: none; }
-  .notif.old { opacity: 0.6; }
   .notif.gone { opacity: 0; transform: translateX(-16px); }
-  .notif i { width: 8px; height: 8px; border-radius: 4px; flex: 0 0 auto; }
-  .notif small { display: inline; margin-left: 6px; font-weight: 500; font-size: 12px; color: #C3CFEA; }
-  @media (max-width: 720px) { .visual { padding-top: 0; } .notifs { position: static; height: auto; flex-wrap: wrap; margin-top: 12px; } }
-  .float-note { position: absolute; left: -28px; bottom: -22px; background: #0F1F45; border: 1px solid #2B4380; border-radius: 16px; padding: 12px 14px; display: flex; gap: 10px; align-items: center; font-size: 14px; box-shadow: 0 18px 40px rgba(2, 6, 16, 0.5); }
-  .float-note svg { color: #3DDC97; flex: 0 0 auto; }
-  @media (max-width: 720px) { .float-note { position: static; margin-top: 14px; } }
+  .notif i { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+  .notif small { margin-left: 6px; font-weight: 500; font-size: 12px; color: var(--muted); }
+  .float-note { position: absolute; left: -26px; bottom: -22px; display: flex; gap: 10px; align-items: center; padding: 12px 16px; border-radius: 18px; font-size: 14px; font-weight: 600;
+                background: rgba(255, 255, 255, .9); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+                box-shadow: inset 0 0 0 1px var(--glass-edge), 0 20px 40px -20px rgba(16, 48, 59, .45); animation: floaty 6s ease-in-out infinite; }
+  .float-note svg { color: var(--routine); flex: none; }
+  @keyframes floaty { 50% { transform: translateY(-8px); } }
 
-  /* Facts strip */
-  .facts { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 0 32px 56px; }
-  .facts-inner { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); border: 1px solid var(--line); border-radius: 22px; background: rgba(12, 24, 51, 0.7); overflow: hidden; }
-  .fact { padding: 20px 22px; border-left: 1px solid var(--line); }
+  .facts { max-width: 1240px; margin: 0 auto; padding: 18px 32px 40px; }
+  .facts-inner { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-radius: 24px; overflow: hidden;
+                 background: var(--glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: inset 0 0 0 1px var(--glass-edge); }
+  .fact { padding: 18px 22px; border-left: 1px solid var(--line); }
   .fact:first-child { border-left: 0; }
-  .fact b { display: block; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
+  .fact b { display: block; font-size: 28px; font-weight: 800; letter-spacing: -0.03em; }
   .fact span { color: var(--muted); font-size: 14px; }
 
-  /* How it works */
-  .how { max-width: 1200px; margin: 0 auto; padding: 72px 32px 96px; }
-  .how-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 28px; }
-  .how h2 { margin: 0; font-size: clamp(32px, 4vw, 46px); letter-spacing: -0.03em; }
-  .how-head p { margin: 0; color: var(--muted); max-width: 42ch; }
-  .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; counter-reset: st; }
-  .steps li { counter-increment: st; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 24px; display: flex; flex-direction: column; gap: 10px; }
-  .steps li::before { content: counter(st); width: 40px; height: 40px; border-radius: 12px; background: #13285C; color: var(--blue-text); font-weight: 800; display: flex; align-items: center; justify-content: center; }
-  .steps b { font-size: 18px; }
-  .steps span { color: var(--muted); font-size: 15px; }
+  /* ---------- statement: words fill in as you scroll ---------- */
+  .statement { padding: 20vh 6vw 18vh; }
+  .stmt { max-width: 1100px; margin: 0 auto; font-size: clamp(36px, 6vw, 92px); font-weight: 800; line-height: 1.04; letter-spacing: -0.05em; }
+  .stmt .sw { display: inline-block; opacity: .13; }
+  .stmt-bars { max-width: 1100px; margin: 56px auto 0; display: grid; gap: 12px; }
+  .stmt-bars i { display: block; height: 16px; border-radius: 999px; transform-origin: left; transform: scaleX(0); }
+  .stmt-bars i:nth-child(1) { background: var(--sky); width: 100%; } .stmt-bars i:nth-child(2) { background: var(--routine); width: 70%; } .stmt-bars i:nth-child(3) { background: var(--deep); width: 44%; }
 
-  footer { border-top: 1px solid var(--line); }
-  footer div { max-width: 1200px; margin: 0 auto; padding: 24px 32px; color: var(--muted); font-size: 14px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  /* ---------- how it works: pinned, slides sideways ---------- */
+  .how { height: 340vh; }
+  .how-sticky { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
+  /* the steps keep their plain list markup (a team test counts it); icons and numbers are drawn by CSS */
+  .how-head { max-width: 900px; width: 100%; margin: 0 auto 44px; padding: 0 6vw; text-align: center; }
+  .how-head .eyebrow { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--teal); font-size: 14px; font-weight: 700; }
+  .how-head .eyebrow::before { content: ""; width: 22px; height: 2px; border-radius: 2px; background: currentColor; }
+  .how h2, .cta h2 { margin: 0; font-size: clamp(34px, 4.6vw, 60px); line-height: 1.02; letter-spacing: -0.045em; }
+  .how-head p { margin: 16px auto 0; color: var(--muted); font-size: 18px; max-width: 30em; }
+  .steps { position: relative; list-style: none; margin: 0; padding: 0 6vw; display: flex; gap: 32px; width: max-content; will-change: transform; counter-reset: st; }
+  .steps::before { content: ""; position: absolute; left: 6vw; right: 6vw; top: 72px; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, .9); }
+  .steps::after { content: ""; position: absolute; left: 6vw; right: 6vw; top: 72px; height: 3px; border-radius: 3px; transform-origin: left; transform: scaleX(var(--p, 0));
+                  background: linear-gradient(90deg, var(--sky), var(--routine), var(--deep)); }
+  .steps li { counter-increment: st; position: relative; z-index: 1; width: min(420px, 80vw); padding: 30px 30px 32px; border-radius: 28px; display: flex; flex-direction: column; gap: 10px; overflow: hidden;
+              background: rgba(255, 255, 255, .7); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+              box-shadow: inset 0 0 0 1.5px rgba(23, 128, 138, .35), 0 24px 50px -32px rgba(16, 48, 59, .35); transition: box-shadow .5s, transform .6s var(--ease); }
+  .steps li::before { content: ""; width: 84px; height: 84px; border-radius: 50%; margin-bottom: 14px; flex: none;
+                      background: var(--teal) center / 34px no-repeat; box-shadow: 0 14px 30px -14px var(--teal); transition: box-shadow .5s, transform .5s var(--ease); }
+  .steps li:nth-child(1)::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z'/%3E%3Ccircle cx='12' cy='13.5' r='3.5'/%3E%3C/svg%3E"); }
+  .steps li:nth-child(2)::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 6h10M10 12h10M10 18h10'/%3E%3Cpath d='M3.5 6l1.3 1.3L7.5 4.6M3.5 12l1.3 1.3 2.7-2.7M3.5 18l1.3 1.3 2.7-2.7'/%3E%3C/svg%3E"); }
+  .steps li:nth-child(3)::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3v5a4 4 0 0 0 8 0V3'/%3E%3Cpath d='M10 12v3a5 5 0 0 0 10 0v-2'/%3E%3Ccircle cx='20' cy='11' r='2'/%3E%3C/svg%3E"); }
+  .steps li:nth-child(4)::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z'/%3E%3Cpath d='M14 6v12' stroke-dasharray='2 2.5'/%3E%3C/svg%3E"); }
+  .steps li::after { content: "0" counter(st); position: absolute; right: 24px; top: 14px; font-size: 92px; font-weight: 800; line-height: 1; letter-spacing: -0.04em;
+                     color: rgba(77, 195, 214, .32); pointer-events: none; transition: color .5s; }
+  .steps li.lit { transform: translateY(-6px); box-shadow: inset 0 0 0 1.5px var(--teal), 0 30px 60px -30px var(--teal); }
+  .steps li.lit::before { transform: scale(1.04); box-shadow: 0 0 0 8px rgba(23, 128, 138, .12), 0 18px 36px -12px var(--teal); }
+  .steps li.lit::after { color: rgba(77, 195, 214, .5); }
+  .steps b { position: relative; font-size: 22px; letter-spacing: -0.02em; }
+  .steps span { position: relative; color: var(--muted); font-size: 16.5px; }
+
+  /* ---------- closing call to action + footer ---------- */
+  .cta { position: relative; max-width: 1240px; margin: 40px auto 0; padding: 88px 32px; border-radius: 34px; text-align: center; overflow: hidden; isolation: isolate;
+         background: linear-gradient(150deg, #BFE4EB, #E6F5F8 55%, #CDEBF0); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7), 0 40px 80px -50px rgba(16, 48, 59, .45); }
+  .cta::before { content: ""; position: absolute; inset: -40%; z-index: -2; filter: blur(90px); opacity: .3;
+                 background: conic-gradient(from var(--ang, 0deg), var(--sky), var(--routine), #8F6BFF, var(--deep), var(--sky)); animation: spin 12s linear infinite; }
+  .cta::after { content: ""; position: absolute; inset: 1px; z-index: -1; border-radius: 33px; background: rgba(255, 255, 255, .35); }
+  .cta .scanbar { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--sky); opacity: .7; pointer-events: none;
+                  box-shadow: 0 0 18px 3px rgba(77, 195, 214, .6); animation: ctascan 4s cubic-bezier(.45,0,.55,1) infinite alternate; }
+  .cta .scanbar::before, .cta .scanbar::after { content: ""; position: absolute; left: 0; right: 0; height: 60px; }
+  .cta .scanbar::before { bottom: 3px; background: linear-gradient(transparent, rgba(77, 195, 214, .18)); }
+  .cta .scanbar::after { top: 3px; background: linear-gradient(rgba(77, 195, 214, .18), transparent); }
+  @keyframes ctascan { to { top: 100%; } }
+  .cta h2 { font-size: clamp(38px, 5.6vw, 76px); letter-spacing: -0.05em; }
+  .cta p { margin: 16px auto 30px; color: var(--muted); font-size: 18px; max-width: 34em; }
+  .cta .row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .wrap-cta { padding: 0 1.5vw; }
+  footer { margin-top: 90px; background: var(--navy); color: #B8D3DA; }
+  .foot { max-width: 1240px; margin: 0 auto; padding: 56px 32px 26px; display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 36px; }
+  .foot .brand { font-size: 20px; }
+  .foot p { margin: 12px 0 0; max-width: 26em; }
+  .foot h3 { margin: 0 0 12px; font-size: 14px; color: #FFFFFF; }
+  .foot ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+  .foot a { color: #B8D3DA; text-decoration: none; }
+  .foot a:hover { color: #FFFFFF; }
+  .fine { max-width: 1240px; margin: 0 auto; padding: 18px 32px 34px; border-top: 1px solid rgba(255, 255, 255, .1); font-size: 13.5px; }
+
+  .reveal { opacity: 0; transform: translateY(36px); filter: blur(6px); transition: opacity .9s var(--ease), transform .9s var(--ease), filter .9s var(--ease); }
+  .reveal.in { opacity: 1; transform: none; filter: none; }
+
+  @media (max-width: 1000px) {
+    .hero { grid-template-columns: 1fr; padding-top: 110px; gap: 28px; }
+    .visual { max-width: 560px; }
+    .hero-visual { max-width: 460px; }
+  }
+  @media (max-width: 720px) {
+    .hero-card { margin: 6px 2vw 0; border-radius: 30px; }
+    .hero { padding: 100px 20px 28px; }
+    .doors { grid-template-columns: 1fr; }
+    .visual { padding-top: 0; }
+    .notifs { position: static; height: auto; margin-top: 12px; justify-content: flex-start; }
+    .notifs .notif { position: static; }
+    .float-note { position: static; margin-top: 14px; display: inline-flex; animation: none; }
+    .facts { padding: 14px 20px 28px; }
+    .facts-inner { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .fact:nth-child(3) { border-left: 0; } .fact:nth-child(n+3) { border-top: 1px solid var(--line); }
+    .how { height: auto; }
+    .how-sticky { position: static; height: auto; overflow: visible; padding: 80px 0; }
+    .steps { flex-direction: column; width: auto; transform: none !important; padding: 0 20px; }
+    .steps::before, .steps::after { display: none; }
+    .steps li { width: auto; }
+    .foot { grid-template-columns: 1fr 1fr; } .foot > div:first-child { grid-column: span 2; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
+    .intro { display: none; }
+    .reveal { opacity: 1; transform: none; filter: none; }
+    .stmt .sw { opacity: 1; } .stmt-bars i { transform: none; }
+  }
 </style>
 </head>
 <body>
 
-<div class="hero-bg">
-  <header class="top">
-    <a class="brand" href="/"><img src="/assets/logo-mark-dark.svg" alt=""> SkinSort</a>
-    <nav class="nav" aria-label="Main">
-      <a href="#how">How it works</a>
-      <a href="/patients">For patients</a>
-      <a href="/account">My cases</a>
-      <a class="login" href="/login">Dermatologist login</a>
-    </nav>
-  </header>
+<div class="intro" id="intro" aria-hidden="true">
+  <div class="intro-mark">
+    <img src="/assets/logo-mark.svg" alt="">
+    <b>SkinSort</b>
+    <span>Spot it. Sort it.</span>
+  </div>
+</div>
 
+<header class="top">
+  <a class="brand" href="/"><svg class="logo-svg" xmlns="http://www.w3.org/2000/svg" width="44" height="32" aria-hidden="true" focusable="false" viewBox="4 4 430 310">
+  <defs>
+    <clipPath id="hl-lower"><rect x="0" y="157" width="440" height="160"/></clipPath>
+    <mask id="hl-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="440" height="320">
+      <rect width="440" height="320" fill="#fff"/>
+      <circle cx="31" cy="123" r="7.5" fill="#000"/>
+      <circle cx="91" cy="157" r="46.5" fill="#000"/>
+      <rect x="120" y="137.5" width="60" height="40.5" fill="#000"/>
+    </mask>
+  </defs>
+  <g fill="#0E3650" mask="url(#hl-cut)">
+    <rect x="9" y="104" width="166" height="108" rx="12"/>
+    <path d="M56 106 61 92Q63 87 68.5 87H113.5Q119 87 121 92L126 106Z"/>
+    <circle cx="91" cy="157" r="69" clip-path="url(#hl-lower)"/>
+  </g>
+  <circle cx="91" cy="157" r="35" fill="#0E3650"/>
+  <circle cx="91" cy="157" r="24.5" fill="#165974"/>
+  <path d="M72 157A19 19 0 0 1 91 138" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+  <g fill="none">
+    <path d="M174 129.5H203a14 14 0 0 0 14-14V66a14 14 0 0 1 14-14H273" stroke="#5AC9F4" stroke-width="12.5"/>
+    <path d="M137 157.5H273" stroke="#2A91A0" stroke-width="14"/>
+    <path d="M174 185H203a14 14 0 0 1 14 14V248a14 14 0 0 0 14 14H273" stroke="#165872" stroke-width="12.5"/>
+  </g>
+  <rect x="272" y="9.5" width="157" height="87" fill="#5AC9F4"/>
+  <rect x="272" y="113.5" width="157" height="88.5" fill="#2A8F9F"/>
+  <rect x="272" y="219.5" width="157" height="88.5" fill="#165872"/>
+</svg> SkinSort</a>
+  <nav class="nav" aria-label="Main">
+    <a class="hide-sm" href="#how">How it works</a>
+    <a class="hide-sm" href="/patients">For patients</a>
+    <a class="hide-sm" href="/account">My cases</a>
+    <a class="login" href="/login">Dermatologist login</a>
+    <a class="send" href="/patients">I am a patient</a>
+  </nav>
+</header>
+
+<div class="hero-card">
+  <canvas id="bgfx" aria-hidden="true"></canvas>
   <section class="hero">
     <div class="hero-copy">
-      <span class="pill"><i></i>Spot it. Sort it.</span>
-      <h1>Skin concerns, <span>seen in the right order</span></h1>
+      <p class="kicker"><i></i>Every case reviewed by a dermatologist</p>
+      <h1 aria-label="Spot it. Sort it."><span aria-hidden="true">Spot it.</span><span class="sort" aria-hidden="true">Sort it.</span></h1>
       <p class="lede">Send a photo of a skin spot and answer six short questions. A dermatologist reviews every case, starting with the ones that look most urgent.</p>
-      <div class="cta">
-        <a class="btn btn-primary" href="/patients">I am a patient</a>
-        <a class="btn btn-ghost" href="/login">Dermatologist login</a>
+
+      <div class="doors">
+        <div class="door patient">
+          <span class="door-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
+          <h2>I am a patient</h2>
+          <p>Check a photo, sign in, and send it with six quick answers. Follow your case in My cases.</p>
+          <a class="btn btn-primary" href="/patients">Get started
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        </div>
+        <div class="door derm">
+          <span class="door-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3v5a4 4 0 0 0 8 0V3"/><path d="M10 12v3a5 5 0 0 0 10 0v-2"/><circle cx="20" cy="11" r="2"/></svg></span>
+          <h2>I am a dermatologist</h2>
+          <p>Sign in to your clinic’s review queue, already sorted by urgency and waiting time.</p>
+          <a class="btn btn-navy" href="/login">Dermatologist login</a>
+        </div>
       </div>
-      <p class="small">Already know the steps? <a href="/submit">Go straight to the form</a>.
+
+      <p class="links">Already know the steps? <a href="/submit">Go straight to the form</a>.
       Sent one before? <a href="/account">Sign in to see your cases</a>.</p>
+      <p class="safety"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.5h.01"/></svg>
+      <span>Bleeding heavily, growing fast, or feeling unwell? Don’t wait for a review: contact your doctor or emergency services.</span></p>
     </div>
 
-    <div class="visual" aria-label="Example review queue: an urgent case moves to the top">
-      <div class="panel" style="position: relative">
-        <div class="panel-head"><b>Today’s review queue</b><span class="live"><i></i>Sorted live</span></div>
-        <ol class="queue" id="queue" aria-live="polite"></ol>
-      </div>
-      <div class="notifs" id="notifs" aria-live="polite"></div>
-      <div class="float-note">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z"></path><path d="M9 12l2 2 4-4"></path></svg>
-        A dermatologist checks every case
+    <div class="hero-visual" aria-hidden="true">
+      <div class="rig-wrap" id="rigWrap">
+        <div class="rig" id="rig">
+          <div class="tilt3d" id="tilt3d">
+            <svg class="orbit" viewBox="0 0 520 680"><circle class="o1" cx="260" cy="340" r="250"/><circle class="o2" cx="260" cy="340" r="205"/></svg>
+            <svg class="streams" width="560" height="640" viewBox="0 0 560 640">
+              <path class="base" stroke="#4DC3D6" d="M300,230 C345,230 340,185 382,185"/>
+              <path class="base" stroke="#2A9AA3" d="M300,320 C345,320 340,270 382,270"/>
+              <path class="base" stroke="#1C6670" d="M300,410 C345,410 340,355 382,355"/>
+              <path class="flow" stroke="#4DC3D6" style="color:#4DC3D6" d="M300,230 C345,230 340,185 382,185"/>
+              <path class="flow" stroke="#2A9AA3" style="color:#2A9AA3; animation-delay:-.3s" d="M300,320 C345,320 340,270 382,270"/>
+              <path class="flow" stroke="#1C6670" style="color:#1C6670; animation-delay:-.6s" d="M300,410 C345,410 340,355 382,355"/>
+            </svg>
+            <div class="tiers">
+              <span class="tier-label">Seen first</span>
+              <div class="tier k0" id="tier0"><span class="side"></span><span class="chip" id="tchip" style="left:12px"></span><span class="chip" style="left:50px; opacity:.6"></span></div>
+              <div class="tier k1"><span class="side"></span><span class="chip" style="left:12px"></span><span class="chip" style="left:50px"></span></div>
+              <div class="tier k2"><span class="side"></span><span class="chip" style="left:12px"></span><span class="chip" style="left:50px"></span><span class="chip" style="left:88px"></span></div>
+            </div>
+            <div class="phone">
+              <div class="phone-body">
+                <span class="notch"></span>
+                <div class="ph-head"><span>Photo check</span><span>Step 1 of 3</span></div>
+                <div class="vf">
+                  <div class="skin"></div>
+                  <div class="vf-grid"></div>
+                  <svg class="trace" viewBox="0 0 228 228"><path d="M123,74 C150,70 168,92 164,112 C160,134 140,150 118,146 C94,142 80,124 84,104 C88,84 100,76 123,74 Z"/></svg>
+                  <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
+                  <i class="scanline"></i>
+                  <span class="hud h1">Focus <b id="hudF">97%</b></span>
+                  <span class="hud h2">Light <b id="hudL">OK</b></span>
+                  <span class="hud h3" id="hudS">Scanning</span>
+                </div>
+                <ul class="ph-checks" id="phChecks">
+                  <li><b class="dot"></b>In focus<small>Sharp edges</small></li>
+                  <li><b class="dot"></b>Good light<small>Not too dark</small></li>
+                  <li><b class="dot"></b>Big enough<small>Clear detail</small></li>
+                </ul>
+                <div class="ph-btn" id="phBtn">Review my answers</div>
+              </div>
+            </div>
+            <div class="flychip" id="flychip"><div class="skin"></div></div>
+            <div class="glass g1"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5 9-10"/></svg></span><span>Checked in seconds<small>Focus, light and size</small></span></div>
+            <div class="glass g2" id="sentChip"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 12l16-8-6 16-2-7z"/></svg></span><span>Sent to a dermatologist<small id="sentRef">Reference 3f9a1c07b2e4</small></span></div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -186,18 +512,58 @@
   </section>
 </div>
 
-<section class="how" id="how">
-  <div class="how-head">
-    <h2>How it works</h2>
-    <p>Two minutes for you. Then a person takes over.</p>
-  </div>
-  <ol class="steps">
-    <li><b>Take a photo</b><span>Good light, in focus, the spot filling most of the picture. We check it straight away.</span></li>
-    <li><b>Answer six questions</b><span>Itch, growth, pain, changes, bleeding, raised. “Not sure” is always an option.</span></li>
-    <li><b>A dermatologist reviews it</b><span>Cases that look more urgent move up their list, and waiting time counts too.</span></li>
-    <li><b>Keep your reference</b><span>You get a reference number. The clinic uses it to follow up with next steps.</span></li>
-  </ol>
+<section class="statement" id="statement" aria-label="SkinSort in one line">
+  <p class="stmt" id="stmt">One photo. Six questions. The most worrying spots, seen first.</p>
+  <div class="stmt-bars" aria-hidden="true"><i></i><i></i><i></i></div>
 </section>
+
+<section class="derm-sec" id="queue-demo" aria-labelledby="derm-title">
+  <div class="derm-copy reveal">
+    <p class="eyebrow">For dermatologists</p>
+    <h2 id="derm-title">The queue sorts itself</h2>
+    <p>New cases slot in by how urgent they look, and every day of waiting moves the rest up, so nobody is forgotten. A dermatologist still reviews every case and makes the call.</p>
+    <a class="btn btn-navy" href="/login">Dermatologist login</a>
+  </div>
+  <div class="visual reveal" aria-label="Example review queue: an urgent case moves to the top">
+      <div class="panel">
+        <div class="panel-head"><b>Today’s review queue</b><span class="live"><i></i>Sorted live</span></div>
+        <ol class="queue" id="queue" aria-live="polite"></ol>
+      </div>
+      <div class="notifs" id="notifs" aria-live="polite"></div>
+      <div class="float-note">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z"></path><path d="M9 12l2 2 4-4"></path></svg>
+        A dermatologist checks every case
+      </div>
+    </div>
+</section>
+
+<section class="how" id="how" aria-labelledby="how-title">
+  <div class="how-sticky">
+    <div class="how-head">
+      <p class="eyebrow">How it works</p>
+      <h2 id="how-title">From photo to dermatologist in four steps</h2>
+      <p>Two minutes for you. Then a person takes over.</p>
+    </div>
+    <ol class="steps" id="steps">
+      <li><b>Take a photo</b><span>Good light, in focus, the spot filling most of the picture. We check it straight away.</span></li>
+      <li><b>Answer six questions</b><span>Itch, growth, pain, changes, bleeding, raised. “Not sure” is always an option.</span></li>
+      <li><b>A dermatologist reviews it</b><span>Cases that look more urgent move up their list, and waiting time counts too.</span></li>
+      <li><b>Keep your reference</b><span>You get a reference number. The clinic uses it to follow up with next steps.</span></li>
+    </ol>
+  </div>
+</section>
+
+<div class="wrap-cta">
+  <section class="cta reveal" aria-labelledby="cta-title">
+    <span class="scanbar" aria-hidden="true"></span>
+    <h2 id="cta-title">Ready when you are</h2>
+    <p>It takes about two minutes on your phone: sign in, send one photo, answer six short questions.</p>
+    <div class="row">
+      <a class="btn btn-primary" href="/patients">I am a patient</a>
+      <a class="btn btn-ghost" href="/login">Dermatologist login</a>
+    </div>
+  </section>
+</div>
 
 
 <script>
@@ -290,7 +656,7 @@
     if (!top) return;
     const li = els.get(top.id);
     li.classList.add('leaving');
-    notify('Case reviewed', 'by a dermatologist', '#3DDC97');
+    notify('Case reviewed', 'by a dermatologist', 'var(--routine)');
     setTimeout(() => { items.shift(); render(items); }, 380);
   }
 
@@ -312,9 +678,141 @@
 })();
 </script>
 
+<script>
+/* Look and motion only: intro, background, scroll effects. Nothing here talks to the server. */
+(function () {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+
+  // intro: once per visit, skipped on click and for reduced motion
+  const intro = document.getElementById('intro');
+  let seen = false;
+  try { seen = sessionStorage.getItem('skinsort.intro') === '1'; sessionStorage.setItem('skinsort.intro', '1'); } catch (e) {}
+  if (reduce || seen) { intro.remove(); }
+  else { intro.addEventListener('click', () => intro.remove()); setTimeout(() => intro.remove(), 2850); }
+
+  // hero background: soft light pooling, dots that brighten near the pointer
+  const cv = document.getElementById('bgfx'), ctx = cv.getContext('2d');
+  let W = 0, H = 0, mx = .7, my = .4, tx = .7, ty = .4, visible = true;
+  function size() { const r = Math.min(devicePixelRatio || 1, 2); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * r; cv.height = H * r; ctx.setTransform(r, 0, 0, r, 0, 0); }
+  size(); addEventListener('resize', size);
+  addEventListener('pointermove', (e) => { const b = cv.getBoundingClientRect(); tx = (e.clientX - b.left) / b.width; ty = (e.clientY - b.top) / b.height; }, { passive: true });
+  new IntersectionObserver(([en]) => { visible = en.isIntersecting; }).observe(cv);
+  function blob(x, y, r, c, a) { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(' + c + ',' + a + ')'); g.addColorStop(1, 'rgba(' + c + ',0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+  function draw(t) {
+    if (visible) {
+      ctx.clearRect(0, 0, W, H);
+      mx += (tx - mx) * .05; my += (ty - my) * .05;
+      const tt = reduce ? 0 : t, R = Math.max(W, H);
+      blob(W * (.22 + Math.sin(tt * .0001) * .08), H * (.2 + Math.cos(tt * .00012) * .08), R * .45, '255,255,255', .75);
+      blob(W * (.8 + Math.cos(tt * .00009) * .07), H * (.7 + Math.sin(tt * .0001) * .08), R * .4, '77,195,214', .28);
+      blob(mx * W, my * H, 300, '255,255,255', .5);
+      const px = mx * W, py = my * H, sp = 30;
+      for (let y = sp / 2; y < H; y += sp) for (let x = sp / 2; x < W; x += sp) {
+        const k = Math.max(0, 1 - Math.hypot(x - px, y - py) / 240), s = 1.6 + k * 1.8;
+        ctx.fillStyle = 'rgba(23,128,138,' + (.09 + .45 * k) + ')'; ctx.fillRect(x - s / 2, y - s / 2, s, s);
+      }
+    }
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
 
 
-<footer><div><span style="display:inline-flex;align-items:center;gap:10px"><img src="/assets/logo-mark-dark.svg" alt="" style="height:28px;width:auto">SkinSort · Spot it. Sort it. · Team 18 · IE7374 MLOps</span><span>Student project. Not a medical device and does not give medical advice.</span></div></footer>
+  // the phone: scale it to its column, tilt with the pointer, loop the photo check
+  const rig = document.getElementById('rig'), rigWrap = document.getElementById('rigWrap'), tilt = document.getElementById('tilt3d');
+  const fitRig = () => { rig.style.transform = 'scale(' + rigWrap.clientWidth / 560 + ')'; };
+  fitRig(); addEventListener('resize', fitRig);
+  let rx = 0, ry = 0, gx = 0, gy = 0;
+  addEventListener('pointermove', (e) => { gx = e.clientX / innerWidth * 2 - 1; gy = e.clientY / innerHeight * 2 - 1; }, { passive: true });
+  (function tiltLoop() { rx += (gx - rx) * .06; ry += (gy - ry) * .06;
+    if (!reduce) tilt.style.transform = 'rotateY(' + (-10 + rx * 12) + 'deg) rotateX(' + (4 - ry * 8) + 'deg)';
+    requestAnimationFrame(tiltLoop); })();
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const hex12 = () => [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const hudF = document.getElementById('hudF'), hudS = document.getElementById('hudS');
+  const checks = [...document.querySelectorAll('#phChecks li')], phBtn = document.getElementById('phBtn');
+  const fly = document.getElementById('flychip'), tier0 = document.getElementById('tier0'), tchip = document.getElementById('tchip');
+  const sent = document.getElementById('sentChip'), sentRef = document.getElementById('sentRef');
+  if (!reduce) setInterval(() => { hudF.textContent = (94 + Math.floor(Math.random() * 5)) + '%'; }, 450);
+  (async function cycle() {
+    if (reduce) { checks.forEach((c) => c.classList.add('on')); phBtn.classList.add('ready'); sent.classList.add('show'); return; }
+    while (true) {
+      checks.forEach((c) => c.classList.remove('on')); phBtn.classList.remove('ready'); fly.classList.remove('go');
+      sent.classList.remove('show'); tchip.style.transform = ''; hudS.textContent = 'Scanning';
+      await wait(900);
+      for (const c of checks) { c.classList.add('on'); await wait(650); }
+      phBtn.classList.add('ready'); hudS.textContent = 'Photo looks good';
+      await wait(500);
+      void fly.offsetWidth; fly.classList.add('go');
+      await wait(900); tchip.style.transform = 'translateX(38px)';
+      await wait(600); tier0.classList.add('ping'); sentRef.textContent = 'Reference ' + hex12(); sent.classList.add('show');
+      await wait(700); tier0.classList.remove('ping');
+      await wait(2400); fly.style.transition = 'opacity .4s'; fly.style.opacity = '0';
+      await wait(500); fly.style.transition = ''; fly.style.opacity = '';
+    }
+  })();
+
+  // header: a little more solid once you scroll
+  const top = document.querySelector('.top');
+  addEventListener('scroll', () => top.classList.toggle('scrolled', scrollY > 40), { passive: true });
+
+  // patient / dermatologist cards: spotlight and a gentle tilt
+  document.querySelectorAll('.door').forEach((el) => {
+    el.addEventListener('pointermove', (e) => {
+      const b = el.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height;
+      el.style.setProperty('--mx', x * 100 + '%'); el.style.setProperty('--my', y * 100 + '%');
+      if (!reduce && e.pointerType === 'mouse') el.style.transform = 'perspective(900px) rotateX(' + (.5 - y) * 6 + 'deg) rotateY(' + (x - .5) * 8 + 'deg)';
+    });
+    el.addEventListener('pointerleave', () => { el.style.transform = ''; });
+  });
+
+  // reveal on scroll
+  const rio = new IntersectionObserver((ents) => ents.forEach((en) => { if (en.isIntersecting) { en.target.classList.add('in'); rio.unobserve(en.target); } }), { threshold: .2 });
+  document.querySelectorAll('.reveal').forEach((el) => rio.observe(el));
+
+  // statement words, and how-it-works sliding sideways
+  const stmt = document.getElementById('stmt'), stSec = document.getElementById('statement');
+  stmt.innerHTML = stmt.textContent.trim().split(/\s+/).map((w) => '<span class="sw">' + w + '</span>').join(' ');
+  const words = [...stmt.querySelectorAll('.sw')], bars = [...document.querySelectorAll('.stmt-bars i')];
+  const how = document.getElementById('how'), steps = document.getElementById('steps'), cards = [...steps.children];
+  let stP = 0, howS = 0, howMax = 0;
+  const measure = () => { howMax = Math.max(0, steps.scrollWidth - document.documentElement.clientWidth + parseFloat(getComputedStyle(steps).paddingLeft)); };
+  measure(); addEventListener('resize', measure); addEventListener('load', measure);
+  function loop() {
+    const k = reduce ? 1 : .12;
+    const r = stSec.getBoundingClientRect();
+    stP += (clamp((innerHeight * .85 - r.top) / (r.height * .8)) - stP) * k;
+    if (!reduce) {
+      words.forEach((w, i) => { const t = clamp(stP * words.length * 1.2 - i); w.style.opacity = .13 + .87 * t; w.style.transform = 'translateY(' + (1 - t) * .14 + 'em)'; });
+      bars.forEach((b, i) => { b.style.transform = 'scaleX(' + clamp(stP * 1.5 - .35 - i * .12) + ')'; });
+    }
+    const mobile = innerWidth <= 720, h = how.getBoundingClientRect();
+    const p = mobile ? clamp((innerHeight * .7 - h.top) / h.height) : clamp(-h.top / (h.height - innerHeight));
+    howS += (p - howS) * k;
+    const hp = mobile ? howS : clamp(howS / .78);
+    if (!mobile) steps.style.transform = 'translateX(' + (-hp * howMax) + 'px)';
+    steps.style.setProperty('--p', hp);
+    cards.forEach((c, i) => c.classList.toggle('lit', hp >= (i / (cards.length - 1)) * .9 - .02));
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+
+<footer>
+  <div class="foot">
+    <div>
+      <a class="brand" href="/"><img src="/assets/logo-mark-dark.svg" alt="" width="44" height="32"> SkinSort</a>
+      <p>Spot it. Sort it. Photo-based skin checks, reviewed by dermatologists in order of need.</p>
+    </div>
+    <div><h3>For patients</h3><ul>
+      <li><a href="/patients">How it works</a></li><li><a href="/patients#tips">Photo tips</a></li>
+      <li><a href="/submit">Send a photo</a></li><li><a href="/account">My cases</a></li></ul></div>
+    <div><h3>For clinicians</h3><ul>
+      <li><a href="/login">Dermatologist login</a></li><li><a href="/review">Review queue</a></li></ul></div>
+  </div>
+  <p class="fine">SkinSort · Team 18 · IE7374 MLOps. Student project built on public research datasets. Not a medical device and does not give medical advice.</p>
+</footer>
 
 </body>
 </html>
