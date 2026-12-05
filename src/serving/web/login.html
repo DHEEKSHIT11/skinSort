@@ -49,7 +49,7 @@
 
       <!-- method/action keep the password out of the address bar even if the script does not run -->
       <form id="form" method="post" action="/login">
-        <label class="field" for="username">Username
+        <label class="field" for="username"><span class="field-name" id="username-label">Username</span>
           <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none"
                  spellcheck="false" required autofocus>
         </label>
@@ -82,7 +82,12 @@
   </main>
 </div>
 
+<script id="login-config" type="application/json">__LOGIN_CONFIG__</script>
 <script>
+// Firebase set up on the server: sign in with email + password through Firebase, then swap the ID
+// token for a session (POST /session). Otherwise: the DOCTOR_USER / DOCTOR_PASSWORD form (POST /login).
+var config = JSON.parse(document.getElementById("login-config").textContent);
+var firebase = config.firebase;
 var form = document.getElementById("form");
 var password = document.getElementById("password");
 var button = document.getElementById("submit");
@@ -93,6 +98,11 @@ function fail(text) { message.textContent = text; message.hidden = false; }
 function ready() { button.disabled = false; buttonLabel.textContent = "Sign in"; }
 function wait(seconds) {
   return seconds >= 60 ? Math.ceil(seconds / 60) + (seconds > 60 ? " minutes" : " minute") : seconds + " seconds";
+}
+
+if (firebase) {
+  document.getElementById("username-label").textContent = "Email";
+  form.username.type = "email";
 }
 
 // why the doctor is here: after signing out, or sent back because the session ended
@@ -145,26 +155,66 @@ document.getElementById("show").addEventListener("click", function () {
   password.addEventListener("blur", function () { caps.textContent = ""; });
 })();
 
+// Firebase's answers when signing in fails, in words a doctor can act on
+var FIREBASE_ERRORS = {
+  INVALID_LOGIN_CREDENTIALS: "Wrong email or password.",
+  EMAIL_NOT_FOUND: "Wrong email or password.",
+  INVALID_PASSWORD: "Wrong email or password.",
+  INVALID_EMAIL: "Enter a valid email address.",
+  USER_DISABLED: "This account has been switched off. Ask your clinic administrator.",
+  TOO_MANY_ATTEMPTS_TRY_LATER: "Too many attempts. Wait a few minutes and try again."
+};
+
+function signInWithFirebase() {
+  var url = "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=" +
+            encodeURIComponent(firebase.apiKey);
+  return fetch(url, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: form.username.value.trim(), password: password.value, returnSecureToken: true })
+  }).then(function (response) {
+    return response.json().then(function (body) {
+      if (!response.ok) {
+        var code = ((body.error && body.error.message) || "").split(" ")[0];
+        throw { shown: FIREBASE_ERRORS[code] || "Could not sign in. Please try again.", wrong: /INVALID|NOT_FOUND/.test(code) };
+      }
+      return fetch("/session", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id_token: body.idToken })
+      });
+    });
+  }).then(function (response) {
+    if (response.status === 403) { throw { shown: "This account is not a dermatologist account. Ask your clinic administrator." }; }
+    if (!response.ok) { throw { shown: "Could not sign in. Please try again." }; }
+  });
+}
+
+function signInWithLocalAccount() {
+  return fetch("/login", { method: "POST", body: new FormData(form) }).then(function (response) {
+    if (response.ok) { return; }
+    if (response.status === 429) {
+      throw { shown: "Too many wrong attempts. Try again in " + wait(Number(response.headers.get("Retry-After")) || 300) + "." };
+    }
+    if (response.status === 401) { throw { shown: "Wrong username or password.", wrong: true }; }
+    throw { shown: "Could not sign in. Please try again." };
+  });
+}
+
 form.addEventListener("submit", function (event) {
   event.preventDefault();
   message.hidden = true;
-  if (!form.username.value.trim() || !password.value) { fail("Enter your username and password."); return; }
+  if (!form.username.value.trim() || !password.value) {
+    fail(firebase ? "Enter your email and password." : "Enter your username and password.");
+    return;
+  }
   button.disabled = true;
-  buttonLabel.textContent = "Signing in…";
-  fetch("/login", { method: "POST", body: new FormData(form) })
-    .then(function (response) {
-      if (response.ok) { buttonLabel.textContent = "Opening the queue…"; window.location = "/review"; return; }
-      if (response.status === 429) {
-        fail("Too many wrong attempts. Try again in " + wait(Number(response.headers.get("Retry-After")) || 300) + ".");
-      } else if (response.status === 401) {
-        fail("Wrong username or password.");
-        password.value = ""; password.focus();
-      } else {
-        fail("Could not sign in. Please try again.");
-      }
+  buttonLabel.textContent = "Signing in\u2026";
+  (firebase ? signInWithFirebase() : signInWithLocalAccount())
+    .then(function () { buttonLabel.textContent = "Opening the queue\u2026"; window.location = "/review"; })
+    .catch(function (problem) {
+      fail(problem && problem.shown ? problem.shown : "Could not reach the service. Check your connection and try again.");
+      if (problem && problem.wrong) { password.value = ""; password.focus(); }
       ready();
-    })
-    .catch(function () { fail("Could not reach the service. Check your connection and try again."); ready(); });
+    });
 });
 </script>
 </body>

@@ -64,3 +64,8 @@ models/triage_model/
 # local review-queue database
 queue.db
 queue_photos/
+
+# Firebase emulator logs and cache
+firebase-debug.log
+firestore-debug.log
+.firebase/

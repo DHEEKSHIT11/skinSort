@@ -96,7 +96,8 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 legend { font-weight: 600; padding: 0; margin-bottom: 0.5rem; }
 label.field { display: block; font-weight: 600; margin: 0 0 1rem; }
 label.field span { display: block; font-weight: 400; color: var(--muted); font-size: 0.875rem; }
-input[type="text"], input[type="password"], input[type="number"], select {
+label.field span.field-name { display: inline; font-weight: inherit; color: inherit; font-size: inherit; }
+input[type="text"], input[type="email"], input[type="password"], input[type="number"], select {
   font: inherit; color: var(--ink); background: var(--surface-2); width: 100%;
   border: 1px solid var(--line-strong); border-radius: 10px; padding: 0.6rem 0.75rem; margin-top: 0.35rem;
   min-height: 2.75rem;
@@ -133,6 +134,20 @@ input[type="text"], input[type="password"], input[type="number"], select {
 .segmented input:checked + span { background: var(--primary); color: var(--on-primary); font-weight: 600; }
 .segmented input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: -3px; }
 
+/* itch and pain: Not sure, or 0-10 */
+.question.scaled { flex-direction: column; align-items: stretch; gap: 0.6rem; }
+.question.scaled legend { width: 100%; }      /* stays floated: a floated legend is not drawn on the border */
+.scale { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.scale label { position: relative; }
+.scale input { position: absolute; opacity: 0; inset: 0; }
+.scale span { display: grid; place-items: center; min-width: 2.3rem; height: 2.45rem; padding: 0 0.2rem; cursor: pointer;
+              border: 1px solid var(--line-strong); border-radius: 9px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.scale .unsure span { padding: 0 0.75rem; font-weight: 500; margin-right: 0.3rem; }
+.scale label:hover span { border-color: var(--accent); }
+.scale input:checked + span { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.scale input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
+.scale-ends { margin: 0; font-size: 0.82rem; color: var(--muted); }
+
 /* status messages */
 .status { border-radius: 10px; padding: 0.75rem 0.9rem; margin: 0.75rem 0 0; }
 .status[hidden] { display: none; }
@@ -161,6 +176,10 @@ dl.summary dd { margin: 0; font-weight: 600; }
 .stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0.85rem 1rem; }
 .stat b { display: block; font-size: 1.5rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .stat span { color: var(--muted); font-size: 0.875rem; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem 1rem; margin: 0 0 0.75rem; }
+.toolbar label { font-weight: 600; font-size: 0.9rem; }
+.toolbar select { width: auto; min-width: 12rem; display: block; }
+#view-note { margin: 0 0 1rem; }
 .tier-counts { display: flex; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.25rem; }
 
 .badge { display: inline-block; padding: 0.1rem 0.6rem; border-radius: 999px; font-weight: 700; font-size: 0.85rem;
@@ -410,6 +429,31 @@ svg.i { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round
   .facts li:nth-child(3) { padding-left: 0; border-left: 0; }
   .ring { display: none; }
 }
+
+/* ---------- patient account (/account) and My cases (/my-cases) ---------- */
+main.mid { max-width: 48rem; }
+main.mid > .status { margin: 0 0 1rem; }
+.tabs { display: flex; gap: 0.3rem; padding: 0.3rem; margin: 0 0 1.4rem; border-radius: 12px;
+        background: var(--surface-2); border: 1px solid var(--line); }
+.tabs button { flex: 1; appearance: none; border: 0; background: transparent; color: var(--muted); font: inherit;
+               font-weight: 600; padding: 0.55rem 0.75rem; border-radius: 9px; cursor: pointer; min-height: 2.6rem; }
+.tabs button[aria-selected="true"] { background: var(--primary); color: var(--on-primary);
+                                      box-shadow: 0 4px 16px rgba(29, 95, 224, 0.35); }
+.link-button { appearance: none; border: 0; background: none; padding: 0; margin: 0.9rem 0 0; font: inherit;
+               font-size: 0.9rem; color: var(--accent); text-decoration: underline; text-underline-offset: 2px;
+               cursor: pointer; display: inline-block; }
+.link-button[disabled] { color: var(--muted); text-decoration: none; cursor: default; }
+.status .link-button { margin: 0 0 0 0.35rem; }
+.badge.waiting { background: var(--accent-soft); color: var(--accent); text-transform: none; }
+.badge.reviewed { background: var(--ok-bg); color: var(--ok); text-transform: none; }
+.mycase { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 1.1rem; align-items: start;
+          background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+          padding: 1rem; margin: 0 0 0.85rem; }
+.mycase.is-reviewed { border-left: 5px solid var(--ok); }
+.mycase-photo { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; background: var(--surface-2); }
+.mycase-note { margin: 0 0 0.6rem; }
+@media (max-width: 30rem) { .mycase { grid-template-columns: 5rem minmax(0, 1fr); gap: 0.85rem; } }
+.empty .btn { margin-top: 0.75rem; }
 
 /* ---------- dermatologist sign in (/login) ---------- */
 .auth { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkinSort - sign in or create an account</title>
+<link rel="stylesheet" href="/assets/skinsort.css">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+</defs></svg>
+
+<div class="auth">
+  <aside class="auth-side" aria-label="Why create an account">
+    <a class="brand" href="/patients"><img class="brand-logo" src="/assets/logo-mark-dark.svg" alt="" width="44" height="32">SkinSort
+      <span class="brand-sub">for patients</span></a>
+    <div class="auth-pitch">
+      <p class="eyebrow">Your account</p>
+      <h1>Follow your case, <span class="hl">from photo to review.</span></h1>
+      <ul class="auth-points">
+        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>
+          <span><b>See every photo you have sent</b> and where it stands.</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>
+          <span><b>Know when a dermatologist has reviewed it.</b> The clinic then contacts you about next steps.</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>
+          <span><b>Private.</b> Only you and the clinic&rsquo;s dermatologists can see your photos.</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>
+          <span><b>Optional.</b> You can still <a href="/submit">send a photo without an account</a>.</span></li>
+      </ul>
+    </div>
+    <a class="small" href="/patients">&larr; How SkinSort works</a>
+  </aside>
+
+  <main class="auth-main">
+    <div class="auth-card">
+      <div class="tabs" role="tablist" aria-label="Sign in or create an account">
+        <button type="button" role="tab" id="tab-signin" aria-controls="signin" aria-selected="true">Sign in</button>
+        <button type="button" role="tab" id="tab-signup" aria-controls="signup" aria-selected="false" tabindex="-1">Create account</button>
+      </div>
+      <div id="notice" class="status" role="status" hidden></div>
+
+      <form id="signin" role="tabpanel" aria-labelledby="tab-signin" method="post" action="#" novalidate>
+        <label class="field" for="signin-email">Email
+          <input id="signin-email" name="email" type="email" autocomplete="username" required>
+        </label>
+        <div class="field">
+          <label for="signin-password">Password</label>
+          <div class="password-row">
+            <input id="signin-password" name="password" type="password" autocomplete="current-password" required>
+            <button class="pw-toggle" type="button" data-toggle="signin-password" aria-pressed="false" aria-label="Show password">Show</button>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-lg auth-submit" type="submit">
+          <span>Sign in</span><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        <button class="link-button" type="button" id="forgot">Forgot your password?</button>
+        <div class="status bad" role="alert" hidden></div>
+      </form>
+
+      <form id="signup" role="tabpanel" aria-labelledby="tab-signup" method="post" action="#" novalidate hidden>
+        <label class="field" for="signup-name">Your name <span>Optional. Shown to the clinic with your cases.</span>
+          <input id="signup-name" name="name" type="text" autocomplete="name" maxlength="80">
+        </label>
+        <label class="field" for="signup-email">Email
+          <input id="signup-email" name="email" type="email" autocomplete="email" required>
+        </label>
+        <div class="field">
+          <label for="signup-password">Password <span class="muted small">(at least 8 characters)</span></label>
+          <div class="password-row">
+            <input id="signup-password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+            <button class="pw-toggle" type="button" data-toggle="signup-password" aria-pressed="false" aria-label="Show password">Show</button>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-lg auth-submit" type="submit">
+          <span>Create account</span><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        <p class="small muted" style="margin:0.9rem 0 0">We will email you a link to confirm your address.</p>
+        <div class="status bad" role="alert" hidden></div>
+      </form>
+
+      <div class="auth-foot">
+        <span><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Your photos stay private</span>
+        <span>Dermatologist? <a href="/login">Clinician login</a></span>
+      </div>
+    </div>
+    <p class="auth-note">SkinSort is a student project (IE7374 MLOps, Team 18) built on public research datasets.
+    It is not a medical device and does not give medical advice.</p>
+  </main>
+</div>
+
+<script src="/auth-config.js"></script>
+<script src="/assets/patient-auth.js"></script>
+<script>
+var params = new URLSearchParams(window.location.search);
+var next = PatientAuth.safeNext(params.get("next"), "/my-cases");
+var notice = document.getElementById("notice");
+var tabs = { signin: document.getElementById("tab-signin"), signup: document.getElementById("tab-signup") };
+
+function say(kind, text) { notice.className = "status " + kind; notice.textContent = text; notice.hidden = !text; }
+
+function show(name) {
+  Object.keys(tabs).forEach(function (key) {
+    var on = key === name;
+    tabs[key].setAttribute("aria-selected", String(on));
+    tabs[key].tabIndex = on ? 0 : -1;
+    document.getElementById(key).hidden = !on;
+  });
+  say("", "");
+}
+tabs.signin.addEventListener("click", function () { show("signin"); });
+tabs.signup.addEventListener("click", function () { show("signup"); });
+document.querySelector('[role="tablist"]').addEventListener("keydown", function (event) {   // arrow keys switch tabs
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") { return; }
+  var target = tabs.signin.getAttribute("aria-selected") === "true" ? "signup" : "signin";
+  show(target); tabs[target].focus();
+});
+if (params.get("mode") === "signup") { show("signup"); }
+
+document.querySelectorAll("[data-toggle]").forEach(function (toggle) {
+  toggle.addEventListener("click", function () {
+    var input = document.getElementById(toggle.getAttribute("data-toggle"));
+    var reveal = input.type === "password";
+    input.type = reveal ? "text" : "password";
+    toggle.textContent = reveal ? "Hide" : "Show";
+    toggle.setAttribute("aria-pressed", String(reveal));
+    toggle.setAttribute("aria-label", reveal ? "Hide password" : "Show password");
+  });
+});
+
+if (!PatientAuth.enabled()) {
+  say("warn", "Patient accounts are not set up on this server. You can still send a photo without an account.");
+  document.querySelectorAll("form button, form input").forEach(function (n) { n.disabled = true; });
+} else if (PatientAuth.current()) {
+  window.location.replace(next);                       // already signed in
+}
+
+// after Firebase has signed the patient in: make sure our server has their account record
+function finish(form, name) {
+  return PatientAuth.api("/me").then(function (r) { return r.json(); }).then(function (me) {
+    if (me.role === "doctor") {
+      PatientAuth.signOut();
+      throw new Error("This is a dermatologist account. Please use the clinician login.");
+    }
+    if (me.registered && !name) { return me; }
+    return PatientAuth.api("/me", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name || null })
+    }).then(function (r) { if (!r.ok) { throw new Error("Could not set up your account. Please try again."); } return r.json(); });
+  });
+}
+
+function wire(formId, action, doneLabel) {
+  var form = document.getElementById(formId);
+  var button = form.querySelector(".auth-submit");
+  var label = button.querySelector("span");
+  var idle = label.textContent;
+  var message = form.querySelector('[role="alert"]');
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    message.hidden = true;
+    var email = form.email.value.trim(), password = form.password.value;
+    var problem = !email ? "Enter your email address." : !password ? "Enter your password." :
+                  formId === "signup" && password.length < 8 ? "Choose a password of at least 8 characters." : "";
+    if (problem) { message.textContent = problem; message.hidden = false; return; }
+    button.disabled = true; label.textContent = doneLabel;
+    action(email, password, form)
+      .then(function () { window.location.replace(next + (formId === "signup" ? (next.indexOf("?") < 0 ? "?" : "&") + "welcome=1" : "")); })
+      .catch(function (error) {
+        message.textContent = error.message; message.hidden = false;
+        if (error.code === "EMAIL_EXISTS") { document.getElementById("signin-email").value = email; }
+        if (/Wrong/.test(error.message)) { form.password.value = ""; form.password.focus(); }
+        button.disabled = false; label.textContent = idle;
+      });
+  });
+}
+
+wire("signin", function (email, password) {
+  return PatientAuth.signIn(email, password).then(function () { return finish(null, ""); });
+}, "Signing in…");
+
+wire("signup", function (email, password, form) {
+  return PatientAuth.signUp(email, password).then(function () { return finish(form, form.name.value.trim()); });
+}, "Creating your account…");
+
+document.getElementById("forgot").addEventListener("click", function () {
+  var email = document.getElementById("signin-email").value.trim();
+  if (!email) { say("warn", "Enter your email above, then press “Forgot your password?” again."); return; }
+  PatientAuth.resetPassword(email)
+    .then(function () { say("ok", "If there is an account for " + email + ", we have emailed a link to reset the password."); })
+    .catch(function (error) { say("bad", error.message); });
+});
+</script>
+</body>
+</html>

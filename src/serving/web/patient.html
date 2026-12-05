@@ -152,6 +152,8 @@
     <div><strong>This is not a diagnosis.</strong>
     A dermatologist looks at every photo. You will not see a score or a result here.</div>
   </div>
+  <p class="small muted" id="account-hint">Want to follow your case? <a href="/account?next=/submit">Sign in or
+  create an account</a> first. It is optional.</p>
 
   <form id="form" novalidate>
     <section class="panel" aria-labelledby="step1">
@@ -237,21 +239,29 @@
     Keep it if you need to contact the clinic.</p>
     <p class="small muted">If the spot bleeds heavily, grows quickly or you feel unwell, contact your
     doctor or emergency services. Do not wait for this review.</p>
-    <div class="actions"><a class="btn" href="/submit">Send another photo</a></div>
+    <p id="tracked" hidden>You can follow it in <a href="/my-cases">My cases</a>.</p>
+    <div class="actions">
+      <a class="btn btn-primary" href="/my-cases" id="done-my-cases" hidden>Go to My cases</a>
+      <a class="btn" href="/submit">Send another photo</a>
+    </div>
   </section>
 </main>
 
+<script src="/auth-config.js"></script>
+<script src="/assets/patient-auth.js"></script>
 <script src="/assets/photo-handoff.js"></script>
 <script>
+// itch and pain on the 0-10 rating scale; the others yes / no (src/serving/answers.py)
 var QUESTIONS = [
-  ["q_itch", "Does it itch?"],
+  ["q_itch", "How itchy is it?", "scale"],
   ["q_grew", "Has it grown?"],
-  ["q_hurt", "Does it hurt?"],
+  ["q_hurt", "How much does it hurt?", "scale"],
   ["q_changed", "Has its colour or shape changed?"],
   ["q_bleed", "Has it bled?"],
   ["q_elevation", "Is it raised above the skin?"]
 ];
 var CHOICES = [["yes", "Yes"], ["no", "No"], ["", "Not sure"]];
+var SCALE = [["", "Not sure"]].concat([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return [String(n), String(n)]; }));
 var MAX_BYTES = 10 * 1024 * 1024;
 
 var form = document.getElementById("form");
@@ -265,24 +275,33 @@ var overrideBox = document.getElementById("override-box");
 var photoState = "none";          // none | checking | ok | problems | unreadable
 
 QUESTIONS.forEach(function (q) {
+  var scaled = q[2] === "scale";
   var row = document.createElement("fieldset");
-  row.className = "question";
+  row.className = "question" + (scaled ? " scaled" : "");
   var legend = document.createElement("legend");
   legend.textContent = q[1];
   row.appendChild(legend);
   var group = document.createElement("div");
-  group.className = "segmented";
-  CHOICES.forEach(function (c) {
+  group.className = scaled ? "scale" : "segmented";
+  (scaled ? SCALE : CHOICES).forEach(function (c) {
     var label = document.createElement("label");
+    if (scaled && c[0] === "") { label.className = "unsure"; }
     var input = document.createElement("input");
     input.type = "radio"; input.name = q[0]; input.value = c[0];
     if (c[0] === "") { input.checked = true; }
+    if (scaled && c[0] !== "") { input.setAttribute("aria-label", c[0] + " out of 10"); }
     var span = document.createElement("span");
     span.textContent = c[1];
     label.appendChild(input); label.appendChild(span);
     group.appendChild(label);
   });
   row.appendChild(group);
+  if (scaled) {
+    var ends = document.createElement("p");
+    ends.className = "scale-ends";
+    ends.textContent = "0 = not at all \u00b7 10 = the worst you can imagine";
+    row.appendChild(ends);
+  }
   document.getElementById("questions").appendChild(row);
 });
 
@@ -395,6 +414,7 @@ overrideBox.addEventListener("change", updateReviewButton);
 function answerText(name) {
   var checked = form.querySelector('input[name="' + name + '"]:checked');
   var value = checked ? checked.value : "";
+  if (/^[0-9]+$/.test(value)) { return value + " out of 10"; }
   return value === "yes" ? "Yes" : value === "no" ? "No" : "Not sure";
 }
 
@@ -435,7 +455,10 @@ document.getElementById("send").addEventListener("click", function () {
   var status = document.getElementById("send-status");
   status.hidden = true;
   button.disabled = true;
-  fetch("/cases", { method: "POST", body: new FormData(form) })
+  // signed in: the case belongs to the patient (My cases); otherwise it is sent without an account
+  var signedIn = !!PatientAuth.current();
+  (signedIn ? PatientAuth.api("/cases", { method: "POST", body: new FormData(form) })
+            : fetch("/cases", { method: "POST", body: new FormData(form) }))
     .then(function (response) {
       return response.json().then(function (body) { return { ok: response.ok, status: response.status, body: body }; });
     })
@@ -455,9 +478,35 @@ document.getElementById("send").addEventListener("click", function () {
         setStatus(status, "bad", "We could not read that photo. Please try another one.");
       }
     })
-    .catch(function () { setStatus(status, "bad", "Could not reach the service. Please try again."); })
+    .catch(function (error) {
+      if (error && (error.code === "SESSION_ENDED" || error.code === "SIGNED_OUT")) {
+        showAccount();
+        setStatus(status, "bad", "You were signed out, so nothing was sent. Press Send again to send it without " +
+                  "an account, or sign in again first.");
+      } else {
+        setStatus(status, "bad", "Could not reach the service. Please try again.");
+      }
+    })
     .then(function () { button.disabled = false; });
 });
+
+// who is sending: show the signed-in patient, or offer to sign in
+function showAccount() {
+  var session = PatientAuth.enabled() && PatientAuth.current();
+  var link = document.getElementById("account-link");
+  link.hidden = !PatientAuth.enabled();
+  document.getElementById("account-hint").hidden = !PatientAuth.enabled() || !!session;
+  if (session) {
+    link.textContent = "My cases";
+    link.href = "/my-cases";
+    link.title = "Signed in as " + session.email;
+  } else {
+    link.textContent = "Sign in";
+    link.href = "/account?next=/submit";
+    link.removeAttribute("title");
+  }
+}
+showAccount();
 
 // a photo already checked on /patients arrives here and runs through the same check
 if (window.PhotoHandoff) PhotoHandoff.take().then(function (file) {

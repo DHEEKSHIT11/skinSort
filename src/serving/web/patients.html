@@ -35,6 +35,7 @@
     <a href="#faq">Questions</a>
   </nav>
   <div class="topbar-actions">
+    <a class="btn btn-small btn-ghost" href="/account" id="account-link" hidden>Sign in</a>
     <a class="btn btn-small btn-primary" href="/submit">Send a photo</a>
   </div>
 </div></header>
@@ -137,8 +138,8 @@
           <span class="step-icon" aria-hidden="true"><svg class="i"><use href="#i-list"/></svg></span>
           <span class="step-num">Step 2</span>
           <h3>Answer six questions</h3>
-          <p>Does it itch, hurt or bleed? Has it grown or changed? Is it raised? &ldquo;Not sure&rdquo; is always
-          an option.</p>
+          <p>How itchy or painful is it, from 0 to 10? Has it grown, changed or bled? Is it raised?
+          &ldquo;Not sure&rdquo; is always an option.</p>
         </li>
         <li class="step">
           <span class="step-icon" aria-hidden="true"><svg class="i"><use href="#i-steth"/></svg></span>
@@ -321,6 +322,7 @@
         <li><a href="#how">How it works</a></li>
         <li><a href="#tips">Photo tips</a></li>
         <li><a href="/submit">Send a photo</a></li>
+        <li><a href="/my-cases">My cases</a></li>
       </ul>
     </nav>
     <nav aria-label="For clinicians">
@@ -335,9 +337,19 @@
   It is not a medical device and does not give medical advice.</p>
 </footer>
 
+<script src="/auth-config.js"></script>
+<script src="/assets/patient-auth.js"></script>
 <script src="/assets/photo-handoff.js"></script>
 <script>
 var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// top bar: "Sign in", or "My cases" for a signed-in patient (only when accounts are set up)
+(function () {
+  var link = document.getElementById("account-link");
+  if (!PatientAuth.enabled()) { return; }
+  link.hidden = false;
+  if (PatientAuth.current()) { link.textContent = "My cases"; link.href = "/my-cases"; }
+})();
 
 // sections fade in as they scroll into view
 (function () {

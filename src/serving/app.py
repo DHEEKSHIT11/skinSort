@@ -5,15 +5,17 @@ and serves:
 
     GET  /health   model info
     POST /triage   multipart form: photo (image file) + optional answers
-                   q_itch, q_grew, q_hurt, q_changed, q_bleed, q_elevation as yes / no / 1 / 0
-                   (leave out or empty = not answered); optional sex (female / male) and age
-                   (years), used for the per-group urgent thresholds (bias mitigation)
+                   q_grew, q_changed, q_bleed, q_elevation as yes / no, and q_itch, q_hurt as
+                   0-10 (or yes / no); leave out or empty = not answered (src/serving/answers.py).
+                   Optional sex (female / male) and age (years), used for the per-group urgent
+                   thresholds (bias mitigation)
 
     MODEL_DIR=models/triage_model uvicorn src.serving.app:app --port 8080
 
 MODEL_DIR is a folder made by `python -m src.training.registry export`.
 """
 import json
+import logging
 import os
 import tempfile
 from pathlib import Path
@@ -22,13 +24,19 @@ from typing import Any, Dict, Optional
 import numpy as np
 import pandas as pd
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from src.serving.answers import ANSWERS, parse_age, parse_answer, parse_sex
 from src.serving.intake_routes import add_intake_routes
+from src.serving.patient_routes import add_patient_routes
 from src.serving.queue_routes import add_queue_routes
 from src.serving.web_routes import add_web_routes
 
-ANSWERS = ["q_itch", "q_grew", "q_hurt", "q_changed", "q_bleed", "q_elevation"]
-YES, NO = {"yes", "y", "1", "true"}, {"no", "n", "0", "false"}
-SEXES = {"female": "female", "f": "female", "male": "male", "m": "male"}
+# our own log lines (pushes, emails) next to uvicorn's, so Cloud Logging shows them
+_log = logging.getLogger("skinsort")
+if not _log.handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter("%(levelname)s %(name)s: %(message)s"))
+    _log.addHandler(_handler)
+    _log.setLevel(logging.INFO)
 
 app = FastAPI(title="SkinSort triage", version="1.0")
 _state: Dict[str, Any] = {}
@@ -48,38 +56,6 @@ def get_model():
         info = path / "model_info.json"
         _state["info"] = json.loads(info.read_text()) if info.exists() else {}
     return _state["model"]
-
-
-def parse_answer(value: Optional[str]) -> float:
-    if value is None or value.strip() == "":
-        return np.nan
-    v = value.strip().lower()
-    if v in YES:
-        return 1.0
-    if v in NO:
-        return 0.0
-    raise HTTPException(422, f"answer must be yes/no/1/0 or empty, got {value!r}")
-
-
-def parse_sex(value: Optional[str]) -> Optional[str]:
-    if value is None or value.strip() == "":
-        return None
-    v = value.strip().lower()
-    if v in SEXES:
-        return SEXES[v]
-    raise HTTPException(422, f"sex must be female/male or empty, got {value!r}")
-
-
-def parse_age(value: Optional[str]) -> Optional[float]:
-    if value is None or value.strip() == "":
-        return None
-    try:
-        age = float(value)
-    except ValueError:
-        age = -1.0
-    if not 0 <= age <= 120:
-        raise HTTPException(422, f"age must be a number of years (0-120) or empty, got {value!r}")
-    return age
 
 
 @app.get("/health")
@@ -107,7 +83,7 @@ async def triage(photo: UploadFile = File(...), q_itch: Optional[str] = Form(Non
         tmp.write(await photo.read())
         tmp_path = tmp.name
     try:
-        row = {"image_path": tmp_path, **{k: parse_answer(v) for k, v in answers.items()}, **person}
+        row = {"image_path": tmp_path, **{k: parse_answer(v, k) for k, v in answers.items()}, **person}
         try:
             out = model.predict(pd.DataFrame([row])).iloc[0]
         except Exception as exc:                       # unreadable image, etc.
@@ -122,4 +98,5 @@ async def triage(photo: UploadFile = File(...), q_itch: Optional[str] = Form(Non
 
 add_queue_routes(app, triage)
 add_intake_routes(app)
+add_patient_routes(app)
 add_web_routes(app)

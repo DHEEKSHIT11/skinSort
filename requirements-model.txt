@@ -24,3 +24,6 @@ opentelemetry-sdk==1.45.3
 opentelemetry-proto==1.45.3
 uvicorn==0.54.0
 python-multipart==0.0.33
+# serving: Firebase sign-in checks, push notifications (FCM) and the Firestore case store
+firebase-admin==7.8.0
+google-cloud-firestore==2.34.2

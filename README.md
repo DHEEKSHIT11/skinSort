@@ -230,6 +230,9 @@ On a GPU machine, build the trainer with CUDA PyTorch and run the backbone train
 
 The root `docker-compose.yml` (web app, inference service, monitoring) and root `dvc.yaml` are placeholders for later phases.
 
+The API used by the web pages and the mobile app (Firebase sign-in, patient endpoints, push
+notifications, server settings) is described in [docs/api.md](docs/api.md).
+
 ### Tests
 
 ```bash
