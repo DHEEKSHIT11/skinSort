@@ -695,3 +695,75 @@ input:focus, select:focus { outline: none; border-color: var(--primary); box-sha
 .badge.waiting { background: var(--accent-soft); color: var(--accent); }
 .status { border-radius: 14px; }
 .section-head .eyebrow { color: var(--accent); }
+
+/* ---------- sign-in pages: the right half is one smooth colour (the card's <main> was capped narrow) ---------- */
+.auth-main { max-width: none; margin: 0; background: none; }
+
+/* example queue on the dermatologist sign-in (decorative; filled by a small script on that page) */
+.demo-queue { margin-top: 1.75rem; padding: 1rem; border-radius: 20px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); max-width: 31rem; }
+.demo-title { display: flex; justify-content: space-between; align-items: center; margin: 0 0 0.75rem; font-size: 0.85rem; font-weight: 700; color: var(--ink); }
+.demo-title span { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 500; color: var(--muted); }
+.demo-title span::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #6FE0B0; }
+.demo-rows { position: relative; list-style: none; margin: 0; padding: 0; height: 12rem; }
+.demo-row { position: absolute; left: 0; right: 0; height: 2.6rem; display: flex; align-items: center; gap: 0.7rem; padding: 0 0.8rem; border-radius: 12px;
+            background: rgba(255, 255, 255, 0.08); font-size: 0.85rem; color: var(--ink); transition: transform 0.8s cubic-bezier(.2,.8,.2,1), opacity 0.6s, box-shadow 0.6s; }
+.demo-row i { width: 6px; height: 1.4rem; border-radius: 3px; flex: none; }
+.demo-row em { margin-left: auto; font-style: normal; font-size: 0.72rem; font-weight: 800; padding: 0.15rem 0.55rem; border-radius: 999px; }
+.demo-row small { width: 3.4rem; text-align: right; color: var(--muted); font-size: 0.75rem; }
+.demo-row.t-urgent i { background: #FF8A7A; } .demo-row.t-urgent em { background: rgba(255, 138, 122, 0.18); color: #FFB3A8; }
+.demo-row.t-priority i { background: #FFC24B; } .demo-row.t-priority em { background: rgba(255, 194, 75, 0.16); color: #FFD38A; }
+.demo-row.t-routine i { background: #7FD6E3; } .demo-row.t-routine em { background: rgba(127, 214, 227, 0.16); color: #A8E6EF; }
+.demo-row.new { box-shadow: inset 0 0 0 1px rgba(255, 138, 122, 0.6), 0 0 24px -6px rgba(255, 138, 122, 0.6); }
+@media (max-height: 56rem), (max-width: 56rem) { .demo-queue { display: none; } }
+
+/* ---------- motion: only for people who have not asked their system to reduce it ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes rise-in { from { opacity: 0; transform: translateY(22px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+  @keyframes tick-in { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
+  @keyframes drift { 0% { background-position: 0% 0%, 100% 0%, 0 0; } 100% { background-position: 30% 40%, 70% 60%, 0 0; } }
+  @keyframes live-dot { 0% { box-shadow: 0 0 0 0 rgba(23, 128, 138, 0.55); } 100% { box-shadow: 0 0 0 9px rgba(23, 128, 138, 0); } }
+  @keyframes thumb-scan { 0% { top: 0; opacity: 1; } 99% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+  @keyframes urgent-glow { 50% { box-shadow: -6px 0 22px -6px rgba(229, 84, 75, 0.55), 0 24px 50px -34px rgba(16, 48, 59, 0.4); } }
+  @keyframes tip-scan-a { from { top: 0; opacity: 1; } to { top: 100%; opacity: 0; } }
+  @keyframes tip-scan-b { from { top: 0; opacity: 1; } to { top: 100%; opacity: 0; } }
+
+  /* sign-in pages */
+  .auth-card { animation: rise-in 0.7s cubic-bezier(.2,.8,.2,1) both; }
+  .auth-note { animation: rise-in 0.7s 0.15s cubic-bezier(.2,.8,.2,1) both; }
+  .auth-pitch h1 { animation: rise-in 0.8s 0.1s cubic-bezier(.2,.8,.2,1) both; }
+  .auth-points li { animation: tick-in 0.5s cubic-bezier(.2,.8,.2,1) both; }
+  .auth-points li:nth-child(1) { animation-delay: 0.35s; } .auth-points li:nth-child(2) { animation-delay: 0.5s; }
+  .auth-points li:nth-child(3) { animation-delay: 0.65s; } .auth-points li:nth-child(4) { animation-delay: 0.8s; }
+  .demo-queue { animation: rise-in 0.8s 0.9s cubic-bezier(.2,.8,.2,1) both; }
+  .auth-side { background-size: 140% 140%, 140% 140%, 100% 100%; animation: drift 18s ease-in-out infinite alternate; }
+  .btn-primary { position: relative; overflow: hidden; }
+  .btn-primary::after { content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; transform: skewX(-20deg); pointer-events: none;
+                        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent); transition: left 0.6s; }
+  .btn-primary:hover::after { left: 120%; }
+
+  /* My cases */
+  .mycase { animation: rise-in 0.6s cubic-bezier(.2,.8,.2,1) both; }
+  .mycase:nth-child(2) { animation-delay: 0.08s; } .mycase:nth-child(3) { animation-delay: 0.16s; } .mycase:nth-child(4) { animation-delay: 0.24s; }
+  .badge.waiting { display: inline-flex; align-items: center; gap: 0.45rem; }
+  .badge.waiting::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: live-dot 1.8s infinite; }
+  .badge.reviewed { display: inline-flex; align-items: center; gap: 0.45rem; }
+  .badge.reviewed::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+  .mycase, .case { position: relative; }
+  .mycase::after { content: ""; position: absolute; left: 1rem; top: 1rem; width: 7.5rem; height: 3px; border-radius: 3px; pointer-events: none;
+                   background: var(--sky); box-shadow: 0 0 12px 2px rgba(77, 195, 214, 0.6); animation: thumb-scan 1.4s 0.5s cubic-bezier(.45,0,.55,1) both; }
+  @media (max-width: 30rem) { .mycase::after { width: 5rem; } }
+
+  /* review queue */
+  .case { animation: rise-in 0.5s cubic-bezier(.2,.8,.2,1) both; }
+  .case:nth-child(2) { animation-delay: 0.05s; } .case:nth-child(3) { animation-delay: 0.1s; } .case:nth-child(4) { animation-delay: 0.15s; } .case:nth-child(5) { animation-delay: 0.2s; }
+  .case.is-urgent { animation: rise-in 0.5s cubic-bezier(.2,.8,.2,1) both, urgent-glow 2.8s 0.6s ease-in-out infinite; }
+  .stat { transition: transform 0.35s cubic-bezier(.2,.8,.2,1), box-shadow 0.35s; }
+  .stat:hover { transform: translateY(-3px); box-shadow: 0 30px 50px -30px rgba(16, 48, 59, 0.45); }
+
+  /* /patients: photo tips rescan whenever you switch, and FAQ answers fade in */
+  .tip-photo::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; z-index: 2; opacity: 0; pointer-events: none;
+                      background: var(--sky); box-shadow: 0 0 16px 3px rgba(77, 195, 214, 0.7); }
+  .tips.show-bad .tip-photo::after { animation: tip-scan-a 0.9s cubic-bezier(.45,0,.55,1); }
+  .tips:not(.show-bad) .tip-photo::after { animation: tip-scan-b 0.9s cubic-bezier(.45,0,.55,1); }
+  .faq details[open] p { animation: rise-in 0.45s cubic-bezier(.2,.8,.2,1) both; }
+}

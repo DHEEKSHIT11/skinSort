@@ -32,6 +32,11 @@
         <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>
           <span><b>Every decision is recorded</b> next to the model&rsquo;s suggestion.</span></li>
       </ul>
+      <!-- decorative example queue (made-up cases, no patient data); its script is the last one on this page -->
+      <div class="demo-queue" aria-hidden="true">
+        <p class="demo-title">Example queue <span>Sorted live</span></p>
+        <ol class="demo-rows" id="demo-rows"></ol>
+      </div>
     </div>
     <p class="model-status" id="model-status" role="status">
       <span class="status-dot" aria-hidden="true"></span><span id="model-status-text">Checking the model&hellip;</span>
@@ -216,6 +221,53 @@ form.addEventListener("submit", function (event) {
       ready();
     });
 });
+</script>
+<script>
+// Decorative example queue: made-up cases slot in by urgency, the reviewed one leaves. No requests, no patient data.
+(function () {
+  var rows = document.getElementById("demo-rows");
+  if (!rows || getComputedStyle(rows.parentNode).display === "none") { return; }
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var LABEL = { urgent: "Urgent", priority: "Priority", routine: "Routine" };
+  var RANK = { urgent: 0, priority: 1, routine: 2 };
+  var TITLES = { urgent: ["Changed shape and bled", "Bleeding, growing fast", "Changed colour, raised"],
+                 priority: ["Has grown", "Raised and itchy", "Changed colour"],
+                 routine: ["Itchy, no changes", "Small, no changes", "Dry patch, no pain"] };
+  var items = [["priority", "Has grown", "3 h"], ["priority", "Raised and itchy", "1 d"], ["routine", "Itchy, no changes", "2 d"], ["routine", "Small, no changes", "4 h"]]
+    .map(function (x) { return { tier: x[0], title: x[1], wait: x[2] }; });
+  function make(it) {
+    var li = document.createElement("li");
+    li.className = "demo-row t-" + it.tier;
+    li.innerHTML = "<i></i><span></span><em></em><small></small>";
+    li.children[1].textContent = it.title; li.children[2].textContent = LABEL[it.tier]; li.children[3].textContent = it.wait;
+    it.el = li; rows.appendChild(li); return it;
+  }
+  function place() {
+    items.forEach(function (it, i) { it.el.style.transform = "translateY(" + (i * 3) + "rem)"; it.el.style.opacity = i < 4 ? "1" : "0"; });
+  }
+  items.forEach(make); place();
+  if (reduce) { return; }
+  var tick = 0;
+  setInterval(function () {
+    if (document.hidden) { return; }
+    tick++;
+    if (tick % 3 === 0) {                                   // the top case is reviewed and leaves
+      var gone = items.shift(); gone.el.style.opacity = "0"; gone.el.style.transform = "translate(2rem, 0)";
+      setTimeout(function () { gone.el.remove(); }, 700); place(); return;
+    }
+    var tier = tick % 2 ? "urgent" : (Math.random() < 0.5 ? "priority" : "routine");
+    var shown = items.map(function (x) { return x.title; });
+    var pool = TITLES[tier].filter(function (t) { return shown.indexOf(t) < 0; });
+    if (!pool.length) { pool = TITLES[tier]; }
+    var it = make({ tier: tier, title: pool[Math.floor(Math.random() * pool.length)], wait: "Just now" });
+    it.el.style.opacity = "0"; it.el.style.transform = "translate(-2rem, " + items.length * 3 + "rem)";
+    items.push(it);
+    items.sort(function (a, b) { return RANK[a.tier] - RANK[b.tier]; });
+    if (tier === "urgent") { it.el.classList.add("new"); setTimeout(function () { it.el.classList.remove("new"); }, 1800); }
+    requestAnimationFrame(function () { requestAnimationFrame(place); });
+    var extra = items.splice(5); extra.forEach(function (x) { setTimeout(function () { x.el.remove(); }, 700); });
+  }, 2800);
+})();
 </script>
 </body>
 </html>
