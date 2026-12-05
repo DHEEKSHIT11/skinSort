@@ -5,7 +5,10 @@ web pages and scripts. The server is FastAPI (`src/serving/`). Every response is
 and every error is JSON in the form `{"detail": "..."}`.
 
 **Base URL**
-- Cloud: `https://<cloud-run-url>` (filled in after deployment).
+- Cloud: `https://skinsortapp.web.app`, which Firebase Hosting forwards to the Cloud Run service `skinsort`
+  (us-central1). The direct Cloud Run address `https://skinsort-308908311885.us-central1.run.app`
+  works too. Firebase Hosting passes on only one cookie, `__session`, which is why the web
+  session cookie has that name.
 - Local: `http://localhost:8080` (iOS simulator) or `http://10.0.2.2:8080` (Android emulator).
 
 **Ground rule for every patient screen:** the API never gives a patient a tier, a score, a

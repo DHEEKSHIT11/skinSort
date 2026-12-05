@@ -19,7 +19,8 @@ from fastapi import Cookie, HTTPException, Request
 
 from src.serving.identity import DOCTOR, bearer_token, user_from_token
 
-COOKIE = "skinsort_session"
+# Firebase Hosting (skinsortapp.web.app, in front of Cloud Run) drops every cookie except "__session"
+COOKIE = "__session"
 SESSION_SECONDS = 8 * 60 * 60
 _sessions: Dict[str, Tuple[float, str]] = {}      # token -> (time it expires, doctor id)
 LOCAL_DOCTOR = "local-doctor"        # the doctor id of the DOCTOR_USER account

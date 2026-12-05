@@ -1,0 +1,6 @@
+# skinsortapp.web.app: everything else is forwarded to the Cloud Run service (firebase.json)
+User-agent: *
+Disallow: /review
+Disallow: /queue
+Disallow: /cases
+Disallow: /me

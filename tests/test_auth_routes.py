@@ -1,4 +1,7 @@
 """The patient-data routes need a dermatologist session; patients and monitors do not."""
+import json
+from pathlib import Path
+
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
@@ -31,6 +34,14 @@ def test_doctor_routes_work_with_a_session():
     client = real_client()
     client.cookies.set(auth.COOKIE, auth.new_session())
     assert client.get("/queue").status_code == 200
+
+
+def test_the_session_cookie_survives_firebase_hosting():
+    # skinsortapp.web.app forwards to Cloud Run and strips every cookie except "__session"
+    hosting = json.loads((Path(__file__).parents[1] / "firebase.json").read_text())["hosting"]
+    assert auth.COOKIE == "__session"
+    assert hosting["site"] == "skinsortapp"
+    assert hosting["rewrites"] == [{"source": "**", "run": {"serviceId": "skinsort", "region": "us-central1"}}]
 
 
 def test_sending_a_case_needs_an_account_but_monitoring_does_not():

@@ -10,9 +10,17 @@
 #      worse, nothing is pushed and the deployed version stays. Manual rollback of a bad
 #      deployment: `python -m src.training.registry rollback-gcs` + re-tag the image.
 #   4. bias: a bias gap above the limit sends an alert (assignment: "alert or block")
+#   0. CI gate: waits for every other workflow run on the same commit (model tests, data pipeline
+#      tests) and stops if any failed, so a commit with failing CI is never published or deployed
 #   5. push the model to GCS (versioned, version.txt), the same model as a versioned package to
 #      Artifact Registry (generic repo skinsort-models) and the serving image to Artifact Registry
-#   6. Slack message on success and on failure (src/notify.py: same channels and rules as the data
+#   6. job "deploy" waits for approval (GitHub environment "production", required reviewer; Slack says
+#      when it is ready), then deploys to Cloud Run (service skinsort, us-central1) as a new revision with NO traffic, smoke
+#      test it (python -m src.serving.smoke: model loads and scores a photo, pages, sign-in rules),
+#      then move all traffic to it and smoke test the public address https://skinsortapp.web.app.
+#      If that last check fails, traffic goes back to the previous revision. Settings (env vars,
+#      service account) stay as configured on the service; the deploy only changes the image.
+#   7. Slack message on success and on failure (src/notify.py: same channels and rules as the data
 #      pipeline alerts, #pipeline-alerts; optional email copy with smtplib like the course Airflow lab)
 # Without the GCP_WORKLOAD_IDENTITY_PROVIDER secret the pipeline job is skipped with a notice.
 # The image backbones themselves need a GPU and are trained on the GCP VM
@@ -27,6 +35,10 @@
 # GitHub proves which repository is running and Google lets only this repository act as the service account.
 # One-time setup: the Workload Identity pool/provider (docs/model_pipeline_report.md), Artifact Registry repos `skinsort`
 # (docker) and `skinsort-models` (generic) in GCP_REGION, and the backbone at gs://skinsort-data-asdr/models/backbones/efficientnet_b3/best.pt.
+# Deploy rights for the pipeline service account: roles/run.developer on the project, and
+# roles/iam.serviceAccountUser on the service's own account skinsort-serving@<project>.iam.gserviceaccount.com.
+# Firebase Hosting (firebase.json) only forwards to Cloud Run, so it needs no redeploy for app changes;
+# after editing firebase.json run `firebase deploy --only hosting --project <project>` by hand.
 # Note: GitHub starts workflow_run workflows only from the default branch, so this runs once
 # the file is on main.
 name: model-pipeline-cd
@@ -38,8 +50,15 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# one run at a time, so two quick merges cannot deploy over each other (a newer waiting run replaces an older one)
+concurrency:
+  group: model-pipeline-cd
+  cancel-in-progress: false
+
 env:
   GCP_REGION: us-central1
+  SERVICE: skinsort
+  SITE_URL: https://skinsortapp.web.app
   REPOSITORY: skinsort
   MODEL_REPOSITORY: skinsort-models
   BACKBONE_URI: gs://skinsort-data-asdr/models/backbones/efficientnet_b3/best.pt
@@ -69,8 +88,11 @@ jobs:
     if: needs.check-secrets.outputs.has_gcp == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    outputs:
+      version: ${{ steps.image.outputs.version }}
     permissions:
       contents: read
+      actions: read      # the CI gate reads the other workflow runs on this commit
       id-token: write    # lets GitHub issue the identity token used for keyless GCP login
     env:
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
@@ -82,6 +104,31 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}   # the commit CI just tested
+
+      - name: CI gate (every other workflow on this commit must pass; nothing is published otherwise)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          SELF: ${{ github.workflow }}
+        run: |
+          for attempt in $(seq 1 60); do
+            # newest run of each workflow on this commit, this workflow left out
+            runs=$(gh run list --repo "$GITHUB_REPOSITORY" --commit "$SHA" --limit 100 \
+                     --json workflowName,status,conclusion,createdAt \
+                   | jq --arg self "$SELF" '[.[] | select(.workflowName != $self)] | group_by(.workflowName) | map(max_by(.createdAt))')
+            failed=$(jq -r '[.[] | select(.status == "completed" and (.conclusion | IN("success", "skipped", "neutral") | not))
+                             | "\(.workflowName) (\(.conclusion))"] | join(", ")' <<< "$runs")
+            waiting=$(jq -r '[.[] | select(.status != "completed") | .workflowName] | join(", ")' <<< "$runs")
+            if [ -n "$failed" ]; then
+              echo "::error::CI failed on ${SHA:0:7}: $failed. Nothing is published or deployed."; exit 1
+            fi
+            if [ -z "$waiting" ]; then
+              echo "CI passed on ${SHA:0:7}: $(jq -r '[.[].workflowName] | join(", ")' <<< "$runs")"; exit 0
+            fi
+            echo "waiting for: $waiting"; sleep 30
+          done
+          echo "::error::CI still running after 30 minutes: $waiting"; exit 1
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -136,6 +183,7 @@ jobs:
             --source="skinsort-triage-v${VERSION}.tar.gz"
 
       - name: Build and push the serving image to Artifact Registry
+        id: image
         run: |
           VERSION=$(python -c "import json; print(json.load(open('outputs/gcs_push.json'))['gcs_version'])")
           IMAGE="${GCP_REGION}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/${REPOSITORY}/skinsort-serving"
@@ -143,6 +191,7 @@ jobs:
           docker build -f docker/Dockerfile --target serving -t "${IMAGE}:v${VERSION}" -t "${IMAGE}:latest" .
           docker push "${IMAGE}:v${VERSION}"
           docker push "${IMAGE}:latest"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Keep reports
         if: always()
@@ -160,7 +209,81 @@ jobs:
 
       - name: Notify success
         if: success()
-        run: python -m src.notify --status success --title "model pipeline"
+        run: |
+          python -m src.notify --status success --title "model pipeline" \
+            --details "Image v${{ steps.image.outputs.version }} is built. Approve the deploy to ${SITE_URL} in GitHub Actions (Review deployments)."
       - name: Notify failure
         if: failure()
         run: python -m src.notify --status failure --title "model pipeline"
+
+  # Deploy: waits for a reviewer to approve it (GitHub environment "production", required reviewer),
+  # then a new Cloud Run revision gets no traffic until it passes the smoke test.
+  deploy:
+    needs: pipeline
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: https://skinsortapp.web.app
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION: ${{ needs.pipeline.outputs.version }}
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+      ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
+      SMTP_HOST: ${{ secrets.SMTP_HOST }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the smoke test and alert tools only
+        run: pip install Pillow==13.0.0 requests==2.34.2
+
+      - name: Authenticate with GCP (keyless, Workload Identity Federation)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: ${{ secrets.GCP_PROJECT_ID }}
+
+      - name: Deploy to Cloud Run as a new revision with no traffic
+        run: |
+          IMAGE="${GCP_REGION}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/${REPOSITORY}/skinsort-serving"
+          describe() { gcloud run services describe "$SERVICE" --region "$GCP_REGION" --format=json; }
+          # the revision serving visitors now, to roll back to if the public check fails
+          PREVIOUS=$(describe | python -c "import json,sys; print(next(t['revisionName'] for t in json.load(sys.stdin)['status']['traffic'] if t.get('percent') == 100))")
+          gcloud run deploy "$SERVICE" --region "$GCP_REGION" --image "${IMAGE}:v${VERSION}" \
+            --no-traffic --tag candidate --quiet
+          CANDIDATE_URL=$(describe | python -c "import json,sys; print(next(t['url'] for t in json.load(sys.stdin)['status']['traffic'] if t.get('tag') == 'candidate'))")
+          echo "PREVIOUS=$PREVIOUS" >> "$GITHUB_ENV"
+          echo "CANDIDATE_URL=$CANDIDATE_URL" >> "$GITHUB_ENV"
+          echo "new revision (no traffic yet): $CANDIDATE_URL; serving now: $PREVIOUS"
+
+      - name: Smoke test the new revision (visitors still on the previous one)
+        run: python -m src.serving.smoke "$CANDIDATE_URL"
+
+      - name: Move all traffic to the new revision, check the public address, roll back if it fails
+        run: |
+          gcloud run services update-traffic "$SERVICE" --region "$GCP_REGION" --to-latest --quiet
+          if ! python -m src.serving.smoke "$SITE_URL" --wait 120; then
+            echo "::error::$SITE_URL failed after the switch; rolling back to $PREVIOUS"
+            gcloud run services update-traffic "$SERVICE" --region "$GCP_REGION" --to-revisions "$PREVIOUS=100" --quiet
+            exit 1
+          fi
+
+      - name: Notify success
+        if: success()
+        run: python -m src.notify --status success --title "deploy" --details "Image v${VERSION} is live at ${SITE_URL}"
+      - name: Notify failure
+        if: failure()
+        run: |
+          python -m src.notify --status failure --title "deploy" \
+            --details "Image v${VERSION} was NOT deployed (or was rolled back). ${SITE_URL} still serves the previous version."
