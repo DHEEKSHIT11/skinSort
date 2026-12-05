@@ -12,12 +12,50 @@ def client():
 def test_home_page_links_to_both_sides():
     r = client().get("/")
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")
-    assert 'href="/submit"' in r.text and 'href="/login"' in r.text
+    assert 'href="/patients"' in r.text and 'href="/submit"' in r.text and 'href="/login"' in r.text
 
 
 def test_stylesheet_is_served():
     r = client().get("/assets/skinsort.css")
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/css")
+
+
+def test_logo_files_are_served_and_other_names_are_not():
+    c = client()
+    for name in ("logo-mark.svg", "logo-mark-dark.svg", "favicon.svg"):
+        r = c.get(f"/assets/{name}")
+        assert r.status_code == 200 and r.headers["content-type"].startswith("image/svg+xml")
+        assert r.text.startswith("<svg")
+    assert c.get("/assets/login.html").status_code == 404       # only listed files
+    assert c.get("/assets/..%2Fauth.py").status_code == 404
+
+
+def test_every_page_shows_the_logo_and_favicon():
+    c = client()
+    c.cookies.set(auth.COOKIE, auth.new_session())
+    for path in ("/", "/patients", "/submit", "/login", "/review"):
+        page = c.get(path).text
+        assert "/assets/logo-mark-dark.svg" in page and "/assets/favicon.svg" in page, path
+
+
+def test_photo_handoff_script_is_served():
+    r = client().get("/assets/photo-handoff.js")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/javascript")
+    assert "PhotoHandoff" in r.text
+
+
+def test_patients_landing_page():
+    r = client().get("/patients")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")
+    assert 'href="/submit"' in r.text and 'id="how"' in r.text
+    # the quick check uses the same endpoint as the upload page and hands the photo over
+    assert "/photo-check" in r.text and "/assets/photo-handoff.js" in r.text
+    assert "p_urgent" not in r.text and "probabilities" not in r.text
+
+
+def test_patient_page_picks_up_a_checked_photo():
+    r = client().get("/submit")
+    assert "/assets/photo-handoff.js" in r.text and "PhotoHandoff.take" in r.text
 
 
 def test_patient_page_is_served():
@@ -37,11 +75,45 @@ def test_patient_page_never_mentions_a_score_field():
 def test_login_page_is_served():
     r = client().get("/login")
     assert r.status_code == 200 and "/login" in r.text
+    assert "__" not in r.text                                   # every placeholder was filled in
+
+
+def test_login_page_names_the_clinic_and_session_length(monkeypatch):
+    monkeypatch.delenv("CLINIC_NAME", raising=False)
+    r = client().get("/login")
+    assert "Demo Dermatology Clinic" in r.text and "Powered by" in r.text
+    assert f"up to {auth.SESSION_SECONDS // 3600} hours" in r.text
+    monkeypatch.setenv("CLINIC_NAME", "Skin & <Co>")
+    assert "Skin &amp; &lt;Co&gt;" in client().get("/login").text   # escaped, never raw HTML
+
+
+def test_login_page_checks_the_model_and_links_to_patients():
+    r = client().get("/login")
+    assert 'fetch("/health")' in r.text and 'href="/patients"' in r.text
+    assert 'method="post"' in r.text                            # no password in the URL without JS
+
+
+def test_too_many_wrong_passwords_are_refused_for_a_while(monkeypatch):
+    monkeypatch.setattr(auth, "_failures", {})
+    monkeypatch.setenv("DOCTOR_USER", "doc")
+    monkeypatch.setenv("DOCTOR_PASSWORD", "pw")
+    c = client()
+    for _ in range(auth.MAX_FAILURES):
+        assert c.post("/login", data={"username": "doc", "password": "guess"}).status_code == 401
+    locked = c.post("/login", data={"username": "doc", "password": "pw"})   # even the right one
+    assert locked.status_code == 429 and 0 < int(locked.headers["retry-after"]) <= auth.LOCKOUT_SECONDS
 
 
 def test_review_page_sends_visitors_to_login():
     r = client().get("/review")
     assert r.status_code == 303 and r.headers["location"] == "/login"
+
+
+def test_review_page_explains_an_ended_session():
+    c = client()
+    c.cookies.set(auth.COOKIE, "session-from-before-a-restart")
+    r = c.get("/review")
+    assert r.status_code == 303 and r.headers["location"] == "/login?expired=1"
 
 
 def test_review_page_is_served_to_a_logged_in_doctor():

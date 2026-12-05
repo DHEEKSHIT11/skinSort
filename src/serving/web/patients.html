@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkinSort - get a skin spot checked from your phone</title>
+<meta name="description" content="Send one photo and answer six short questions. A dermatologist reviews every case, most urgent first.">
+<link rel="stylesheet" href="/assets/skinsort.css">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<script>document.documentElement.className += " js";</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 6l1.3 1.3L7.5 4.6M3.5 12l1.3 1.3 2.7-2.7M3.5 18l1.3 1.3 2.7-2.7"/></symbol>
+  <symbol id="i-steth" viewBox="0 0 24 24"><path d="M6 3v5a4 4 0 0 0 8 0V3"/><path d="M10 12v3a5 5 0 0 0 10 0v-2"/><circle cx="20" cy="11" r="2"/></symbol>
+  <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2.5"/></symbol>
+  <symbol id="i-order" viewBox="0 0 24 24"><path d="M4 6h9M4 12h7M4 18h5"/><path d="M18 20V5M14.5 8.5L18 5l3.5 3.5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></symbol>
+  <symbol id="i-doctor" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/><path d="M12 15.5v4M10 17.5h4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14.5v2.5"/></symbol>
+  <symbol id="i-scales" viewBox="0 0 24 24"><path d="M12 4v16M8 20h8M5 7h14"/><path d="M5 7l-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.5h.01"/></symbol>
+</defs></svg>
+
+<header class="topbar sticky"><div class="topbar-inner wide">
+  <a class="brand" href="/"><img class="brand-logo" src="/assets/logo-mark-dark.svg" alt="" width="44" height="32">SkinSort</a>
+  <nav class="nav" aria-label="On this page">
+    <a href="#how">How it works</a>
+    <a href="#why">Why SkinSort</a>
+    <a href="#tips">Photo tips</a>
+    <a href="#faq">Questions</a>
+  </nav>
+  <div class="topbar-actions">
+    <a class="btn btn-small btn-primary" href="/submit">Send a photo</a>
+  </div>
+</div></header>
+
+<main class="landing">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-inner">
+      <div class="hero-copy">
+        <p class="eyebrow">Photo-based skin checks &middot; Reviewed by dermatologists</p>
+        <h1 id="hero-title">Worried about a skin spot? <span class="hl">Get it checked from your phone.</span></h1>
+        <p class="hero-lead">Send one photo and answer six short questions. A dermatologist reviews every case,
+        and the ones that look most urgent are seen first.</p>
+        <div class="actions">
+          <a class="btn btn-primary btn-lg" href="/submit">Send a photo
+            <svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          <a class="btn btn-ghost btn-lg" href="#how">See how it works</a>
+        </div>
+        <ul class="facts" aria-label="At a glance">
+          <li><b>1</b><span>photo</span></li>
+          <li><b>6</b><span>short questions</span></li>
+          <li><b>~2 min</b><span>to send</span></li>
+          <li><b>0</b><span>accounts needed</span></li>
+        </ul>
+        <p class="safety"><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>
+        <span>Bleeding heavily, growing fast, or feeling unwell? Do not wait for a review: contact your doctor or
+        emergency services.</span></p>
+      </div>
+
+      <div class="hero-visual" aria-hidden="true">
+        <div class="ring"></div>
+        <div class="ring r2"></div>
+        <div class="device"><div class="device-screen">
+          <div class="screen-top"><b>Photo check</b><span>Step 1 of 3</span></div>
+          <div class="scan">
+            <div class="skin"><div class="mole"></div></div>
+            <div class="scan-frame"></div>
+            <div class="beam"></div>
+          </div>
+          <ul class="checks">
+            <li><i>&#10003;</i>In focus<small>sharp edges</small></li>
+            <li><i>&#10003;</i>Good light<small>not too dark</small></li>
+            <li><i>&#10003;</i>Big enough<small>clear detail</small></li>
+          </ul>
+          <div class="screen-btn">Review my answers</div>
+        </div></div>
+        <div class="float-card fc-1">
+          <span class="dot"><svg class="i"><use href="#i-shield"/></svg></span>
+          <div><b>Checked in seconds</b><span>Focus, light and size, before you send</span></div>
+        </div>
+        <div class="float-card fc-2">
+          <span class="dot green"><svg class="i"><use href="#i-check"/></svg></span>
+          <div><b>Sent to a dermatologist</b><span>Reference 3f9a1c07b2e4</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="quick" aria-labelledby="quick-title">
+    <div class="quick-card">
+      <div class="quick-row">
+        <span class="quick-icon" aria-hidden="true"><svg class="i"><use href="#i-camera"/></svg></span>
+        <div class="quick-text">
+          <b id="quick-title">Is your photo clear enough?</b>
+          <span>Check it here first. Your photo is not saved and is not sent to anyone.</span>
+        </div>
+        <label class="quick-pick" for="quick-photo">
+          <span class="btn btn-primary" id="quick-pick-label">Check a photo</span>
+          <input id="quick-photo" type="file" accept="image/jpeg,image/png" aria-describedby="quick-title">
+        </label>
+      </div>
+      <div class="quick-result" id="quick-result" hidden>
+        <img id="quick-img" alt="The photo you chose">
+        <div id="quick-status" class="status" role="status"></div>
+        <div class="actions">
+          <button class="btn btn-primary" type="button" id="quick-use" hidden>
+            <span id="quick-use-label">Use this photo</span>
+            <svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="how" aria-labelledby="how-title">
+    <div class="section-inner">
+      <div class="section-head reveal">
+        <p class="eyebrow">How it works</p>
+        <h2 id="how-title">From photo to dermatologist in four steps</h2>
+        <p>No appointment and no app. Most people finish in about two minutes.</p>
+      </div>
+      <ol class="steps reveal">
+        <li class="step">
+          <span class="step-icon" aria-hidden="true"><svg class="i"><use href="#i-camera"/></svg></span>
+          <span class="step-num">Step 1</span>
+          <h3>Take a photo</h3>
+          <p>Good light, in focus, the spot filling most of the picture. We check it straight away and tell you
+          if it needs a retake.</p>
+        </li>
+        <li class="step">
+          <span class="step-icon" aria-hidden="true"><svg class="i"><use href="#i-list"/></svg></span>
+          <span class="step-num">Step 2</span>
+          <h3>Answer six questions</h3>
+          <p>Does it itch, hurt or bleed? Has it grown or changed? Is it raised? &ldquo;Not sure&rdquo; is always
+          an option.</p>
+        </li>
+        <li class="step">
+          <span class="step-icon" aria-hidden="true"><svg class="i"><use href="#i-steth"/></svg></span>
+          <span class="step-num">Step 3</span>
+          <h3>A dermatologist reviews it</h3>
+          <p>Every case is seen by a dermatologist. Cases that look more urgent move up their list, and waiting
+          time counts too.</p>
+        </li>
+        <li class="step">
+          <span class="step-icon" aria-hidden="true"><svg class="i"><use href="#i-ticket"/></svg></span>
+          <span class="step-num">Step 4</span>
+          <h3>Keep your reference</h3>
+          <p>You get a reference number when you send. The clinic uses it to follow up with you about next
+          steps.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section alt" id="why" aria-labelledby="why-title">
+    <div class="section-inner">
+      <div class="section-head reveal">
+        <p class="eyebrow">Why SkinSort</p>
+        <h2 id="why-title">Built so the most worrying spots are seen first</h2>
+        <p>SkinSort does not replace your dermatologist. It helps them decide whom to see first.</p>
+      </div>
+      <div class="features reveal">
+        <article class="feature">
+          <span class="feature-icon" aria-hidden="true"><svg class="i"><use href="#i-order"/></svg></span>
+          <h3>Seen in order of need</h3>
+          <p>Cases that look more urgent move up the dermatologist&rsquo;s list. Waiting time counts too, so routine
+          cases are never forgotten.</p>
+        </article>
+        <article class="feature">
+          <span class="feature-icon" aria-hidden="true"><svg class="i"><use href="#i-shield"/></svg></span>
+          <h3>Checked before you send</h3>
+          <p>We check focus, light and size in seconds, so the dermatologist gets a photo they can actually use.</p>
+        </article>
+        <article class="feature">
+          <span class="feature-icon" aria-hidden="true"><svg class="i"><use href="#i-doctor"/></svg></span>
+          <h3>A doctor decides</h3>
+          <p>The software only suggests an order. A dermatologist looks at every case and makes the call.</p>
+        </article>
+        <article class="feature">
+          <span class="feature-icon" aria-hidden="true"><svg class="i"><use href="#i-lock"/></svg></span>
+          <h3>Private by design</h3>
+          <p>No account needed. Only dermatologists signed in to the clinic&rsquo;s queue can open your photo.</p>
+        </article>
+        <article class="feature">
+          <span class="feature-icon" aria-hidden="true"><svg class="i"><use href="#i-scales"/></svg></span>
+          <h3>Tested for fairness</h3>
+          <p>Before each release we compare results across age and sex groups, and adjust where one group would
+          be missed more often.</p>
+        </article>
+        <article class="feature">
+          <span class="feature-icon" aria-hidden="true"><svg class="i"><use href="#i-phone"/></svg></span>
+          <h3>Nothing to install</h3>
+          <p>Works in your phone&rsquo;s browser and opens the camera straight from the page.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="tips" aria-labelledby="tips-title">
+    <div class="section-inner">
+      <div class="section-head reveal">
+        <p class="eyebrow">Photo tips</p>
+        <h2 id="tips-title">Three habits that make a photo easy to review</h2>
+        <p>Switch to &ldquo;Common mistakes&rdquo; to see what goes wrong without them.</p>
+      </div>
+      <div class="toggle">
+        <div class="toggle-group" role="group" aria-label="Show example photos">
+          <button type="button" data-show="good" aria-pressed="true">Good photos</button>
+          <button type="button" data-show="bad" aria-pressed="false">Common mistakes</button>
+        </div>
+      </div>
+      <div class="tips reveal" id="tips-grid" aria-live="polite">
+        <article class="tip">
+          <div class="tip-photo far" aria-hidden="true">
+            <div class="skin"><div class="mole"></div></div>
+            <span class="tip-tag good when-good">&#10003; Clear</span>
+            <span class="tip-tag bad when-bad">Too far away</span>
+          </div>
+          <h3>Get close</h3>
+          <p class="when-good">The spot fills most of the picture, so its edges and colours are easy to see.</p>
+          <p class="when-bad">From too far away the spot is only a few pixels wide. Move closer and tap it on
+          screen to focus.</p>
+        </article>
+        <article class="tip">
+          <div class="tip-photo dark" aria-hidden="true">
+            <div class="skin"><div class="mole"></div></div>
+            <span class="tip-tag good when-good">&#10003; Clear</span>
+            <span class="tip-tag bad when-bad">Too dark</span>
+          </div>
+          <h3>Use daylight</h3>
+          <p class="when-good">Bright, even light from a window shows the spot&rsquo;s true colour.</p>
+          <p class="when-bad">In a dim room colour and detail disappear. Face a window or turn on a bright
+          light.</p>
+        </article>
+        <article class="tip">
+          <div class="tip-photo blur" aria-hidden="true">
+            <div class="skin"><div class="mole"></div></div>
+            <span class="tip-tag good when-good">&#10003; Clear</span>
+            <span class="tip-tag bad when-bad">Blurry</span>
+          </div>
+          <h3>Hold steady</h3>
+          <p class="when-good">Rest your elbow on something and tap the spot on screen to focus.</p>
+          <p class="when-bad">A blurry photo hides the edges a dermatologist needs to judge. Hold still and try
+          again.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section alt" id="faq" aria-labelledby="faq-title">
+    <div class="section-inner">
+      <div class="section-head reveal">
+        <p class="eyebrow">Questions</p>
+        <h2 id="faq-title">Before you send</h2>
+      </div>
+      <div class="faq reveal">
+        <details>
+          <summary>Will I get a diagnosis here?</summary>
+          <p>No. SkinSort does not diagnose anything and never shows you a score. A dermatologist reviews your
+          photo and answers, and the clinic tells you what to do next.</p>
+        </details>
+        <details>
+          <summary>What if it feels urgent right now?</summary>
+          <p>Do not wait for a review. If a spot bleeds heavily, grows quickly, or you feel unwell, contact your
+          doctor or emergency services.</p>
+        </details>
+        <details>
+          <summary>Who can see my photo?</summary>
+          <p>Only dermatologists signed in to the clinic&rsquo;s review queue. You do not need an account, and the
+          photo check on this page does not keep your photo.</p>
+        </details>
+        <details>
+          <summary>How is the order decided?</summary>
+          <p>Software trained on public research photos suggests how urgent each case looks. Urgent-looking cases
+          move up the list, and each day of waiting moves a case up too, so nobody is left behind. A
+          dermatologist checks every case and records their own decision.</p>
+        </details>
+        <details>
+          <summary>Does it work for every skin tone?</summary>
+          <p>A dermatologist reviews every case, whatever the photo. The research photos behind the software
+          include few darker skin tones. That is a known limit, and it is one reason the doctor, not the
+          software, makes the decision.</p>
+        </details>
+        <details>
+          <summary>What if I am not sure how to answer a question?</summary>
+          <p>Choose &ldquo;Not sure&rdquo;. That is fine: the dermatologist sees which questions were left
+          unanswered.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="cta-title" style="padding-bottom:0">
+    <div class="cta reveal">
+      <div>
+        <h2 id="cta-title">Ready when you are</h2>
+        <p>It takes about two minutes on your phone. No account, no app.</p>
+      </div>
+      <a class="btn btn-primary btn-lg" href="/submit">Send a photo
+        <svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <div>
+      <a class="brand" href="/"><img class="brand-logo" src="/assets/logo-mark-dark.svg" alt="" width="44" height="32">SkinSort</a>
+      <p class="muted small" style="max-width:22rem">Photo-based skin checks, reviewed by dermatologists in order
+      of need.</p>
+    </div>
+    <nav aria-label="For patients">
+      <h3>For patients</h3>
+      <ul>
+        <li><a href="#how">How it works</a></li>
+        <li><a href="#tips">Photo tips</a></li>
+        <li><a href="/submit">Send a photo</a></li>
+      </ul>
+    </nav>
+    <nav aria-label="For clinicians">
+      <h3>For clinicians</h3>
+      <ul>
+        <li><a href="/login">Dermatologist login</a></li>
+        <li><a href="/review">Review queue</a></li>
+      </ul>
+    </nav>
+  </div>
+  <p class="footer-note">SkinSort is a student project (IE7374 MLOps, Team 18) built on public research datasets.
+  It is not a medical device and does not give medical advice.</p>
+</footer>
+
+<script src="/assets/photo-handoff.js"></script>
+<script>
+var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// sections fade in as they scroll into view
+(function () {
+  var items = document.querySelectorAll(".reveal");
+  if (reduceMotion || !("IntersectionObserver" in window)) {
+    items.forEach(function (n) { n.classList.add("in"); });
+    return;
+  }
+  var seen = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add("in"); seen.unobserve(e.target); }
+    });
+  }, { rootMargin: "0px 0px -8% 0px", threshold: 0.1 });
+  items.forEach(function (n) { seen.observe(n); });
+  window.addEventListener("beforeprint", function () { items.forEach(function (n) { n.classList.add("in"); }); });
+})();
+
+// the four steps light up in turn; pointing at the list pauses it
+(function () {
+  var list = document.querySelector(".steps");
+  var steps = list.querySelectorAll(".step");
+  if (reduceMotion) { return; }
+  var next = 0, paused = false;
+  list.addEventListener("mouseenter", function () { paused = true; steps.forEach(function (s) { s.classList.remove("is-active"); }); });
+  list.addEventListener("mouseleave", function () { paused = false; });
+  setInterval(function () {
+    if (paused || document.hidden) { return; }
+    steps.forEach(function (s, i) { s.classList.toggle("is-active", i === next); });
+    next = (next + 1) % steps.length;
+  }, 2200);
+})();
+
+// photo tips: good examples or common mistakes
+(function () {
+  var grid = document.getElementById("tips-grid");
+  var buttons = document.querySelectorAll("[data-show]");
+  buttons.forEach(function (button) {
+    button.addEventListener("click", function () {
+      grid.classList.toggle("show-bad", button.getAttribute("data-show") === "bad");
+      buttons.forEach(function (b) { b.setAttribute("aria-pressed", String(b === button)); });
+    });
+  });
+})();
+
+// quick photo check: same check as the upload page, nothing is stored
+(function () {
+  var MAX_BYTES = 10 * 1024 * 1024;
+  var input = document.getElementById("quick-photo");
+  var result = document.getElementById("quick-result");
+  var img = document.getElementById("quick-img");
+  var status = document.getElementById("quick-status");
+  var use = document.getElementById("quick-use");
+  var useLabel = document.getElementById("quick-use-label");
+  var pickLabel = document.getElementById("quick-pick-label");
+  var checked = null, previewUrl = null;
+
+  function show(kind, title, items) {
+    status.textContent = "";
+    status.className = "status " + kind;
+    var p = document.createElement("p");
+    p.textContent = title;
+    status.appendChild(p);
+    if (items && items.length) {
+      var ul = document.createElement("ul");
+      items.forEach(function (text) { var li = document.createElement("li"); li.textContent = text; ul.appendChild(li); });
+      status.appendChild(ul);
+    }
+  }
+
+  input.addEventListener("change", function () {
+    var photo = input.files[0];
+    if (!photo) { return; }
+    checked = null;
+    use.hidden = true;
+    result.hidden = false;
+    pickLabel.textContent = "Check another photo";
+    pickLabel.className = "btn";          // "Use this photo" is now the main action
+    if (previewUrl) { URL.revokeObjectURL(previewUrl); }
+    previewUrl = URL.createObjectURL(photo);
+    img.src = previewUrl;
+    if (photo.size > MAX_BYTES) { show("bad", "That photo is larger than 10 MB. Please choose a smaller one."); return; }
+    show("warn", "Checking the photo…");
+    var body = new FormData();
+    body.append("photo", photo);
+    fetch("/photo-check", { method: "POST", body: body })
+      .then(function (response) {
+        if (!response.ok) { throw new Error(String(response.status)); }
+        return response.json();
+      })
+      .then(function (check) {
+        checked = photo;
+        if (check.ok) {
+          show("ok", "Looks clear. A dermatologist should be able to review this photo.");
+          useLabel.textContent = "Use this photo";
+        } else {
+          show("warn", "This photo may be hard to review:", check.problems.map(function (p) { return p.message; }));
+          useLabel.textContent = "Use it anyway";
+        }
+        use.hidden = false;
+      })
+      .catch(function () { show("bad", "We could not read that photo. Please choose a JPEG or PNG."); });
+  });
+
+  // carry the photo to the upload page in this browser, so the patient does not pick it twice
+  use.addEventListener("click", function () {
+    if (!checked) { return; }
+    use.disabled = true;
+    PhotoHandoff.save(checked)
+      .catch(function () { /* the patient can choose the photo again on the next page */ })
+      .then(function () { window.location = "/submit"; });
+  });
+})();
+</script>
+</body>
+</html>

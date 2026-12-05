@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SkinSort - review queue</title>
 <link rel="stylesheet" href="/assets/skinsort.css">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
-  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">S</span>SkinSort</a>
+  <a class="brand" href="/"><img class="brand-logo" src="/assets/logo-mark-dark.svg" alt="" width="44" height="32">SkinSort</a>
   <div class="topbar-actions">
     <span class="small muted" id="updated"></span>
     <button class="btn btn-small" id="refresh" type="button">Refresh</button>
@@ -51,7 +52,7 @@ function el(tag, text, className) {
 
 function getJSON(url) {
   return fetch(url).then(function (response) {
-    if (response.status === 401) { window.location = "/login"; throw new Error("login"); }
+    if (response.status === 401) { window.location = "/login?expired=1"; throw new Error("login"); }
     if (!response.ok) { throw new Error(String(response.status)); }
     return response.json();
   });
@@ -64,7 +65,7 @@ function decide(caseId, finalTier, buttons) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ final_tier: finalTier })
   }).then(function (response) {
-    if (response.status === 401) { window.location = "/login"; return; }
+    if (response.status === 401) { window.location = "/login?expired=1"; return; }
     if (response.status === 409) { warn("That case was already decided by someone else."); }
     else if (!response.ok) { warn("Could not save the decision. Please try again."); }
     else { warn(""); }
@@ -179,7 +180,7 @@ function load() {
 
 document.getElementById("refresh").onclick = load;
 document.getElementById("logout").onclick = function () {
-  fetch("/logout", { method: "POST" }).then(function () { window.location = "/login"; });
+  fetch("/logout", { method: "POST" }).then(function () { window.location = "/login?signed_out=1"; });
 };
 load();
 setInterval(load, 60000);

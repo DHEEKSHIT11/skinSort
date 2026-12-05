@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SkinSort</title>
 <link rel="stylesheet" href="/assets/skinsort.css">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
-  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">S</span>SkinSort</a>
+  <a class="brand" href="/"><img class="brand-logo" src="/assets/logo-mark-dark.svg" alt="" width="44" height="32">SkinSort</a>
 </div></header>
 
 <main>
@@ -17,16 +18,17 @@
   reviews every case, starting with the ones that look most urgent.</p>
 
   <div class="choices">
-    <a class="choice" href="/submit">
-      <h2>Send a photo</h2>
-      <span class="muted">For patients. Takes about two minutes on your phone. You will not see a
-      score or a diagnosis.</span>
+    <a class="choice" href="/patients">
+      <h2>I am a patient</h2>
+      <span class="muted">See how it works, check your photo, then send it. Takes about two minutes on
+      your phone. You will not see a score or a diagnosis.</span>
     </a>
     <a class="choice" href="/login">
       <h2>Dermatologist login</h2>
       <span class="muted">For clinicians. Open the review queue and record your decisions.</span>
     </a>
   </div>
+  <p class="small muted" style="margin-top:1rem">Already know the steps? <a href="/submit">Go straight to the form</a>.</p>
 
   <p class="small muted" style="margin-top:2rem">SkinSort is a student project (IE7374 MLOps, Team 18)
   built on public research datasets. It is not a medical device and does not give medical advice.</p>
