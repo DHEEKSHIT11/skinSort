@@ -8,6 +8,9 @@ on:
       - "src/queue/**"
       - "scripts/**"
       - "requirements-model.txt"
+      - ".dvc/config"
+      - "Data-Pipeline/dvc.yaml"
+      - "Data-Pipeline/dvc.lock"
       - ".github/workflows/model-pipeline.yml"
 
 jobs:
@@ -37,7 +40,7 @@ jobs:
           service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
 
       - name: Pull versioned processed data
-        run: dvc pull
+        run: dvc pull Data-Pipeline/dvc.yaml -j 8
 
       - name: Prepare fixed manifests
         run: |

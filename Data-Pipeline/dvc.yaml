@@ -1,0 +1,74 @@
+# Versioned processed-data pipeline definition. GitHub Actions pulls the
+# locked outputs from the GCS DVC remote before model evaluation.
+stages:
+  harmonize:
+    cmd: python -m scripts.preprocess.harmonize
+    deps:
+      - data/raw
+      - scripts/preprocess/harmonize.py
+      - ../configs/harmonization.yaml
+      - ../configs/urgency_mapping.yaml
+    outs:
+      - data/interim/harmonized.csv
+  image_stats:
+    cmd: python -m scripts.preprocess.image_stats
+    deps:
+      - data/interim/harmonized.csv
+      - data/raw
+      - scripts/preprocess/image_stats.py
+    outs:
+      - data/interim/image_stats.csv
+  quality:
+    cmd: python -m scripts.preprocess.quality
+    deps:
+      - data/interim/harmonized.csv
+      - data/interim/image_stats.csv
+      - scripts/preprocess/quality.py
+    params:
+      - preprocess.quality
+    outs:
+      - data/interim/quality_passed.csv
+      - data/interim/quality_dropped.csv
+  dedupe:
+    cmd: python -m scripts.preprocess.dedupe
+    deps:
+      - data/interim/quality_passed.csv
+      - scripts/preprocess/dedupe.py
+    params:
+      - preprocess.dedupe
+    outs:
+      - data/interim/deduped.csv
+      - data/interim/duplicates_dropped.csv
+  transform:
+    cmd: python -m scripts.preprocess.transform
+    deps:
+      - data/raw
+      - data/interim/deduped.csv
+      - scripts/preprocess/transform.py
+    params:
+      - preprocess.transform
+    outs:
+      - data/processed/images
+      - data/interim/features.csv
+  split:
+    cmd: python -m scripts.preprocess.split
+    deps:
+      - data/interim/deduped.csv
+      - data/interim/features.csv
+      - scripts/preprocess/split.py
+    params:
+      - seed
+      - preprocess.split
+    outs:
+      - data/processed/dataset.csv
+  bias_slicing:
+    cmd: python -m scripts.validation.bias
+    deps:
+      - data/processed/dataset.csv
+      - scripts/validation/bias.py
+    params:
+      - seed
+      - bias
+      - preprocess.transform.age_bins
+    outs:
+      - data/processed/sample_weights.csv
