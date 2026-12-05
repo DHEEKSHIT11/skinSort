@@ -191,8 +191,130 @@
     <h2>How it works</h2>
     <p>Two minutes for you. Then a person takes over.</p>
   </div>
-  <p class="small muted" style="margin-top:1rem">Already know the steps? <a href="/submit">Go straight to the form</a>.
-  Sent one before? <a href="/account">Sign in to see your cases</a>.</p>
+  <ol class="steps">
+    <li><b>Take a photo</b><span>Good light, in focus, the spot filling most of the picture. We check it straight away.</span></li>
+    <li><b>Answer six questions</b><span>Itch, growth, pain, changes, bleeding, raised. “Not sure” is always an option.</span></li>
+    <li><b>A dermatologist reviews it</b><span>Cases that look more urgent move up their list, and waiting time counts too.</span></li>
+    <li><b>Keep your reference</b><span>You get a reference number. The clinic uses it to follow up with next steps.</span></li>
+  </ol>
+</section>
+
+
+<script>
+(function () {
+  const queue = document.getElementById('queue');
+  const layer = document.getElementById('notifs');
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const RANK = { urgent: 0, priority: 1, routine: 2 };
+  const LABEL = { urgent: 'Urgent', priority: 'Priority', routine: 'Routine' };
+  const SUB = { urgent: 'Seen first', priority: 'Seen this week', routine: 'Normal visit' };
+  const TITLES = {
+    urgent: ['Changed shape and bled', 'Bleeding, growing fast', 'Changed colour, raised'],
+    priority: ['Has grown', 'Raised and itchy', 'Changed colour'],
+    routine: ['Itchy, no changes', 'Small, no changes', 'Dry patch, no pain']
+  };
+  const NOTE = {
+    urgent: ['Urgent spot moved to top', 'seen first'],
+    priority: ['New case: priority', 'seen this week'],
+    routine: ['New photo received', 'added to the queue']
+  };
+  let nextId = 1, tick = 0;
+  let items = [
+    { id: nextId++, tier: 'priority', title: 'Has grown' },
+    { id: nextId++, tier: 'routine', title: 'Itchy, no changes' },
+    { id: nextId++, tier: 'routine', title: 'Small, no changes' }
+  ];
+  const els = new Map();
+
+  function cardFor(it) {
+    let li = els.get(it.id);
+    if (!li) {
+      li = document.createElement('li');
+      li.innerHTML = '<div class="case t-' + it.tier + '"><span class="bar"></span><span class="info"><b>' + it.title + '</b><span>' + SUB[it.tier] + '</span></span><span class="tag">' + LABEL[it.tier] + '</span></div>';
+      els.set(it.id, li);
+    }
+    return li;
+  }
+  function sorted(list) { return list.slice().sort((a, b) => RANK[a.tier] - RANK[b.tier] || a.id - b.id); }
+
+  function render(list) {
+    const before = new Map();
+    els.forEach((li, id) => { if (li.isConnected) before.set(id, li.getBoundingClientRect().top); });
+    const keep = new Set(list.map((it) => it.id));
+    els.forEach((li, id) => { if (!keep.has(id)) { li.remove(); els.delete(id); } });
+    list.forEach((it) => queue.appendChild(cardFor(it)));
+    if (reduce) return;
+    list.forEach((it) => {
+      const li = els.get(it.id);
+      const isNew = !before.has(it.id);
+      const dy = isNew ? 30 : before.get(it.id) - li.getBoundingClientRect().top;
+      if (!dy) return;
+      li.style.transition = 'none';
+      li.style.transform = 'translateY(' + dy + 'px)';
+      if (isNew) li.style.opacity = '0';
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        li.style.transition = 'transform 0.7s cubic-bezier(.2,.8,.2,1), opacity 0.4s';
+        li.style.transform = '';
+        li.style.opacity = '1';
+      }));
+    });
+  }
+
+  function notify(text, sub, color) {
+    const n = document.createElement('div');
+    n.className = 'notif';
+    n.innerHTML = '<i style="background:' + color + '"></i><span>' + text + '<small>' + sub + '</small></span>';
+    layer.querySelectorAll('.notif').forEach((el) => { el.classList.add('gone'); setTimeout(() => el.remove(), 350); });
+    layer.appendChild(n);
+    requestAnimationFrame(() => requestAnimationFrame(() => n.classList.add('show')));
+    setTimeout(() => { n.classList.add('gone'); setTimeout(() => n.remove(), 350); }, 2800);
+  }
+
+  function arrive(tier) {
+    const used = new Set(items.map((x) => x.title));
+    const options = TITLES[tier].filter((t) => !used.has(t));
+    const pool = options.length ? options : TITLES[tier];
+    const it = { id: nextId++, tier: tier, title: pool[Math.floor(Math.random() * pool.length)] };
+    items.push(it);
+    render(items);
+    setTimeout(() => {
+      items = sorted(items);
+      render(items);
+      const color = 'var(--' + tier + ')';
+      notify(NOTE[tier][0], NOTE[tier][1], color);
+    }, reduce ? 0 : 500);
+  }
+
+  function reviewTop() {
+    const top = items[0];
+    if (!top) return;
+    const li = els.get(top.id);
+    li.classList.add('leaving');
+    notify('Case reviewed', 'by a dermatologist', '#3DDC97');
+    setTimeout(() => { items.shift(); render(items); }, 380);
+  }
+
+  function step() {
+    if (document.hidden) return;
+    tick++;
+    if (items.length >= 5 || tick % 3 === 0) { reviewTop(); return; }
+    const has = (t) => items.some((x) => x.tier === t);
+    let tier;
+    if (!has('urgent')) tier = 'urgent';
+    else if (!has('priority')) tier = 'priority';
+    else { const r = Math.random(); tier = r < 0.35 ? 'urgent' : r < 0.65 ? 'priority' : 'routine'; }
+    arrive(tier);
+  }
+
+  render(sorted(items));
+  setTimeout(() => arrive('urgent'), reduce ? 0 : 600);
+  if (!reduce) setInterval(step, 3200);
+})();
+</script>
+
+
+
+<footer><div><span style="display:inline-flex;align-items:center;gap:10px"><img src="/assets/logo-mark-dark.svg" alt="" style="height:28px;width:auto">SkinSort · Spot it. Sort it. · Team 18 · IE7374 MLOps</span><span>Student project. Not a medical device and does not give medical advice.</span></div></footer>
 
 </body>
 </html>

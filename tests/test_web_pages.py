@@ -13,6 +13,8 @@ def test_home_page_links_to_both_sides():
     r = client().get("/")
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")
     assert 'href="/patients"' in r.text and 'href="/submit"' in r.text and 'href="/login"' in r.text
+    # the redesigned home page: the four steps and the script that fills the example queue
+    assert r.text.count("<li><b>") == 4 and 'id="queue"' in r.text and "getElementById('queue')" in r.text
 
 
 def test_stylesheet_is_served():
