@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.DS_Store
+.pytest_cache/
+
+# Local data and transient manifests are produced by DVC/prepare_dvc_manifests.
+manifests/
+
+# Keep release reports and model artifacts explicit rather than accidental.

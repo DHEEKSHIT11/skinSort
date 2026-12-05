@@ -1,0 +1,168 @@
+{
+  "winner": "archived_fusion_oof_rw",
+  "github_artifact_id": 15508140940,
+  "candidates": {
+    "archived_fusion_oof_rw": {
+      "pooled_oof": {
+        "rows": 1946,
+        "urgent": 209,
+        "urgent_caught": 190,
+        "urgent_auc": 0.7694355609545137,
+        "urgent_recall": 0.9090909090909091,
+        "urgent_precision": 0.15650741350906094,
+        "flagged_share": 0.6238437821171634,
+        "macro_f1": 0.45226831736501255,
+        "calibration_error": 0.015376647260932698
+      },
+      "pad_val": {
+        "rows": 345,
+        "urgent": 31,
+        "urgent_caught": 28,
+        "urgent_auc": 0.8068625436613931,
+        "urgent_recall": 0.9032258064516129,
+        "urgent_precision": 0.1346153846153846,
+        "flagged_share": 0.6028985507246377,
+        "macro_f1": 0.4599845349366047,
+        "calibration_error": 0.030551082380657537
+      },
+      "bias": {
+        "sex": "PASS",
+        "age_group": "PASS",
+        "body_site": "PASS",
+        "skin_tone": "PASS"
+      },
+      "failed_slices": 0
+    },
+    "compact": {
+      "pooled_oof": {
+        "rows": 1946,
+        "urgent": 209,
+        "urgent_caught": 191,
+        "urgent_auc": 0.7763467783920469,
+        "urgent_recall": 0.9138755980861244,
+        "urgent_precision": 0.15668580803937654,
+        "flagged_share": 0.6264131551901336,
+        "macro_f1": 0.4433217711315925,
+        "calibration_error": 0.015882364540966087
+      },
+      "pad_val": {
+        "rows": 345,
+        "urgent": 31,
+        "urgent_caught": 28,
+        "urgent_auc": 0.8178549414423669,
+        "urgent_recall": 0.9032258064516129,
+        "urgent_precision": 0.1346153846153846,
+        "flagged_share": 0.6028985507246377,
+        "macro_f1": 0.45520648007356024,
+        "calibration_error": 0.03337885730144093
+      },
+      "bias": {
+        "sex": "FAIL",
+        "age_group": "PASS",
+        "body_site": "PASS",
+        "skin_tone": "PASS"
+      },
+      "failed_slices": 1,
+      "settings": {
+        "lr": 0.0003,
+        "hidden_dim": 32,
+        "dropout": 0.3,
+        "urgent_weight": 3.0,
+        "weight_decay": 0.0001
+      },
+      "epochs": 33
+    },
+    "regularized": {
+      "pooled_oof": {
+        "rows": 1946,
+        "urgent": 209,
+        "urgent_caught": 191,
+        "urgent_auc": 0.768757936606314,
+        "urgent_recall": 0.9138755980861244,
+        "urgent_precision": 0.15039370078740158,
+        "flagged_share": 0.6526207605344296,
+        "macro_f1": 0.4445742174756762,
+        "calibration_error": 0.005524500743961974
+      },
+      "pad_val": {
+        "rows": 345,
+        "urgent": 31,
+        "urgent_caught": 29,
+        "urgent_auc": 0.8003903842202589,
+        "urgent_recall": 0.9354838709677419,
+        "urgent_precision": 0.12831858407079647,
+        "flagged_share": 0.6550724637681159,
+        "macro_f1": 0.4324333045901305,
+        "calibration_error": 0.031767385211227996
+      },
+      "bias": {
+        "sex": "PASS",
+        "age_group": "PASS",
+        "body_site": "FAIL",
+        "skin_tone": "PASS"
+      },
+      "failed_slices": 1,
+      "settings": {
+        "lr": 0.0003,
+        "hidden_dim": 64,
+        "dropout": 0.5,
+        "urgent_weight": 3.0,
+        "weight_decay": 0.0001
+      },
+      "epochs": 26
+    },
+    "wide": {
+      "pooled_oof": {
+        "rows": 1946,
+        "urgent": 209,
+        "urgent_caught": 188,
+        "urgent_auc": 0.782569353199296,
+        "urgent_recall": 0.8995215311004785,
+        "urgent_precision": 0.1598639455782313,
+        "flagged_share": 0.60431654676259,
+        "macro_f1": 0.4744268087888877,
+        "calibration_error": 0.011449742343785981
+      },
+      "pad_val": {
+        "rows": 345,
+        "urgent": 31,
+        "urgent_caught": 28,
+        "urgent_auc": 0.8137456338606944,
+        "urgent_recall": 0.9032258064516129,
+        "urgent_precision": 0.13793103448275862,
+        "flagged_share": 0.5884057971014492,
+        "macro_f1": 0.4587096762872678,
+        "calibration_error": 0.022087034947076895
+      },
+      "bias": {
+        "sex": "PASS",
+        "age_group": "FAIL",
+        "body_site": "FAIL",
+        "skin_tone": "FAIL"
+      },
+      "failed_slices": 3,
+      "settings": {
+        "lr": 0.0002,
+        "hidden_dim": 128,
+        "dropout": 0.4,
+        "urgent_weight": 3.0,
+        "weight_decay": 0.0001
+      },
+      "epochs": 23
+    }
+  },
+  "selection": "Validation calibration and support filters, fewest failing slices within 0.02 of top pad_val AUC, then highest AUC.",
+  "pad_test": {
+    "rows": 339,
+    "urgent": 35,
+    "urgent_caught": 30,
+    "urgent_auc": 0.694172932330827,
+    "urgent_recall": 0.8571428571428571,
+    "urgent_precision": 0.1477832512315271,
+    "flagged_share": 0.5988200589970502,
+    "macro_f1": 0.45005628508323453,
+    "calibration_error": 0.022847000564831802
+  },
+  "backbone_sha256": "b53aca9e8c42d05f0ac1a560b6964e975ae8403d4b5a028c5f3cce0f83dc2521",
+  "data": "PAD-UFES-20 v1, archived image IDs, original grouped splits; frozen repository backbone"
+}

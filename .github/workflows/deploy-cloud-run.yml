@@ -1,0 +1,49 @@
+name: SkinSort deploy
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "artifacts/phone_fusion/**"
+      - "Dockerfile"
+      - "requirements-model.txt"
+      - "scripts/deploy_cloud_run.sh"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Deploy to Cloud Run
+        env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          GCP_REGION: ${{ vars.GCP_REGION }}
+          SKINSORT_MODEL_VERSION: ${{ github.sha }}
+        run: bash scripts/deploy_cloud_run.sh
+
+      - name: Verify service endpoint
+        run: |
+          URL="$(gcloud run services describe "${SKINSORT_SERVICE:-skinsort-api}" \
+            --project "${GCP_PROJECT_ID}" --region "${GCP_REGION:-us-east1}" \
+            --format='value(status.url)')"
+          curl --fail --silent --show-error "${URL}/healthz"
+
+      - name: Publish deployment summary
+        if: always()
+        run: |
+          echo "## SkinSort deployment" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Cloud Run deployment attempted: yes" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Model version: ${{ github.sha }}" >> "$GITHUB_STEP_SUMMARY"

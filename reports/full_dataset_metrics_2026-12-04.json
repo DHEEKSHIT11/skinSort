@@ -1,0 +1,80 @@
+{
+  "run_date": "2026-12-04",
+  "dataset": {
+    "usable_images": 26200,
+    "processed_images_after_deduplication": 25300,
+    "dataset_csv_md5": "0ffb7abbc288fefbc0d8edc355b14f9e",
+    "splits": {
+      "train": {"images": 13407, "urgent": 3101},
+      "val": {"images": 2855, "urgent": 544},
+      "test": {"images": 2868, "urgent": 630},
+      "pad_train": {"images": 1601, "urgent": 178},
+      "pad_val": {"images": 345, "urgent": 31},
+      "pad_test": {"images": 339, "urgent": 35},
+      "fairness_test": {"images": 3885, "urgent": 421}
+    },
+    "sources": {
+      "HAM10000": 10015,
+      "ISIC": 10000,
+      "PAD-UFES-20": 2298,
+      "Fitzpatrick17k_usable": 3887
+    }
+  },
+  "metrics": {
+    "dermoscopy_test": {
+      "model": "efficientnet_b3 image model",
+      "images": 2868,
+      "urgent_cases": 630,
+      "urgent_recall": 0.873,
+      "urgent_recall_target": 0.90,
+      "urgent_precision": 0.597,
+      "flagged_share": 0.32,
+      "urgent_auc": 0.934,
+      "calibration_error": 0.031,
+      "target_recall_passed": false,
+      "calibration_passed": true
+    },
+    "phone_test_one_threshold": {
+      "model": "fusion_oof_rw",
+      "images": 339,
+      "urgent_cases": 35,
+      "urgent_recall": 0.7428571428571429,
+      "urgent_recall_target": 0.85,
+      "urgent_precision": 0.15568862275449102,
+      "flagged_share": 0.49262536873156343,
+      "urgent_auc": 0.694172932330827,
+      "macro_f1": 0.49652286657237155,
+      "calibration_error": 0.02284701426313913,
+      "target_recall_passed": false,
+      "calibration_passed": true
+    },
+    "phone_test_deployed_group_thresholds": {
+      "images": 339,
+      "urgent_cases": 35,
+      "urgent_recall": 0.857,
+      "urgent_recall_target": 0.85,
+      "flagged_share": 0.61,
+      "urgent_auc": 0.694172932330827,
+      "calibration_error": 0.02284701426313913,
+      "target_recall_passed": true,
+      "calibration_passed": true
+    },
+    "fairness_test": {
+      "images": 3885,
+      "urgent_cases": 421,
+      "skin_tone_recall_gap_before_mitigation": 0.174,
+      "skin_tone_recall_gap_after_mitigation": 0.043,
+      "bias_target": 0.05,
+      "target_passed_after_mitigation": true,
+      "recall_before": {"I-II": 0.605, "III-IV": 0.493, "V-VI": 0.667},
+      "recall_after": {"I-II": 0.876, "III-IV": 0.892, "V-VI": 0.848}
+    }
+  },
+  "provenance": {
+    "dataset_rebuild": "Local repository preprocessing run using all available source files",
+    "dataset_lock_match": true,
+    "model_metrics": "SkinSort model-pipeline artifact and report for the matching DVC dataset hash",
+    "google_cloud_compute_used": false,
+    "google_cloud_blocker": "The owning storage project billing account is closed and the active project billing check could not be used for training"
+  }
+}

@@ -1,0 +1,15 @@
+services:
+  skinsort-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8080"
+    environment:
+      SKINSORT_MODEL_VERSION: expo-local
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/readyz')"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s

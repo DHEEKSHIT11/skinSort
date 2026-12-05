@@ -1,0 +1,6 @@
+{
+  "psi_threshold": 0.20,
+  "urgent_recall_floor": 0.80,
+  "minimum_labeled_rows": 50,
+  "minimum_monitoring_rows": 20
+}

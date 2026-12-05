@@ -1,0 +1,17 @@
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+COPY requirements-model.txt .
+RUN pip install --no-cache-dir -r requirements-model.txt
+
+COPY src ./src
+COPY scripts ./scripts
+COPY docs ./docs
+COPY configs ./configs
+COPY params.yaml ./params.yaml
+COPY Data-Pipeline ./Data-Pipeline
+
+ENTRYPOINT ["python", "-m", "src.training.pipeline"]

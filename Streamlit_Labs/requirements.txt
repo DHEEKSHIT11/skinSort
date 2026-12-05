@@ -1,0 +1,4 @@
+scikit-learn==1.5.1
+fastapi[all]==0.111.1
+streamlit==1.37.0
+requests==2.32.3

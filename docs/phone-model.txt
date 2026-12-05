@@ -1,0 +1,66 @@
+SkinSort phone model
+
+This research bundle scores a raw phone photo with six optional questionnaire
+answers. It returns calibrated research urgency probabilities and ranks cases
+for the appointment queue. Use it with de-identified research images.
+
+From the extracted bundle (Python 3.11):
+
+    python -m venv .venv
+    source .venv/bin/activate
+    python -m pip install -r requirements-model.txt
+    python -m scripts.score_phone_queue cases.json
+
+Example cases.json (replace the image path with a local raw photo):
+
+    [
+      {
+        "case_id": "demo-1",
+        "image_path": "/absolute/path/to/photo.png",
+        "submitted_at": "2026-12-01T09:00:00+00:00",
+        "q_changed": 1,
+        "q_bleed": 0
+      }
+    ]
+
+Supported answer keys are q_itch, q_grew, q_hurt, q_changed, q_bleed and
+q_elevation. Supply 0 or 1 when known, or omit the key for a missing answer.
+Optional age (years) and sex select the repository's fitted subgroup
+thresholds. Optional earliest_at and latest_at specify an appointment window.
+Use --now with an ISO timestamp for repeatable queue scores. The result
+contains the applied threshold (tau), all three probabilities and rank
+contributions. The queue first considers appointment availability.
+
+Model provenance
+
+The image weights are the project's trained EfficientNet-B3 on HAM10000 and
+ISIC. The archived comparison model is the project's fusion_oof_rw from GitHub
+Actions artifact 15508140940. Three new PAD-UFES-20 fusion heads use the same
+frozen backbone, six answers, six missingness flags and fold-specific
+reweighing. Selection uses grouped out-of-fold scores. Age and sex thresholds
+are fitted from development rows. See artifacts/phone_fusion/metrics.json for
+each candidate and the selected model's held-out phone performance.
+
+The OOF predictions also inform calibration, thresholds and candidate choice.
+The 339 holdout phone photos include 35 urgent cases, 34 SCC and one melanoma.
+The run reused the previously established holdout and did not independently
+re-evaluate the dermoscopy and Fitzpatrick17k cohorts.
+
+Reproducing the phone experiment
+
+Use the upstream SkinSort data pipeline (checkout 53e79ba) to download the
+original PAD-UFES-20 v1 files with scripts.ingest.pad_ufes. Download the
+model-pipeline-reports archive (ID above) and extract it. Run these commands
+from the bundle. Paths in angle brackets are placeholders.
+
+    python scripts/rebuild_phone_data.py <upstream-repo> <archive.zip> <processed-pad-dir>
+    python -m scripts.train_phone_candidates <processed-pad-dir> <extracted-archive-dir> <new-model-dir>
+
+The reconstruction matches image IDs to the archived cohort, reuses the upstream
+splitter, verifies held-out membership and patient disjointness, and runs the
+same image preprocessing on the original PNGs. It produces a PAD-only table.
+Use a fresh output directory for each experiment.
+
+Project: https://github.com/DHEEKSHIT11/skinSort
+PAD-UFES-20: https://doi.org/10.17632/zr7vgbcyr2.1 (CC BY 4.0)
+The public datasets have individual licenses, including non-commercial terms.
