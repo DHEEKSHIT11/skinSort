@@ -169,7 +169,7 @@
     <div><strong>This is not a diagnosis.</strong>
     A dermatologist looks at every photo. You will not see a score or a result here.</div>
   </div>
-  <p class="account-hint" id="account-hint">Want to follow your case? <a href="/account?next=/submit">Sign in or
+  <p class="small muted" id="account-hint">Want to follow your case? <a href="/account?next=/submit">Sign in or
   create an account</a> first. It is optional.</p>
 
   <form id="form" novalidate>
@@ -268,15 +268,6 @@
 <script src="/assets/patient-auth.js"></script>
 <script src="/assets/photo-handoff.js"></script>
 <script>
-// if patient sign-in could not load, the form still works without accounts
-if (!window.PatientAuth) {
-  window.PatientAuth = {
-    enabled: function () { return false; },
-    current: function () { return null; },
-    api: function (url, options) { return fetch(url, options); }
-  };
-}
-
 // itch and pain on the 0-10 rating scale; the others yes / no (src/serving/answers.py)
 var QUESTIONS = [
   ["q_itch", "How itchy is it?", "scale"],
