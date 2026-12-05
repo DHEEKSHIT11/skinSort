@@ -29,7 +29,7 @@
         <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>
           <span><b>Private.</b> Only you and the clinic&rsquo;s dermatologists can see your photos.</span></li>
         <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>
-          <span><b>Optional.</b> You can still <a href="/submit">send a photo without an account</a>.</span></li>
+          <span><b>Free, and quick.</b> One account keeps all your photos together.</span></li>
       </ul>
     </div>
     <a class="small" href="/patients">&larr; How SkinSort works</a>
@@ -41,6 +41,8 @@
         <button type="button" role="tab" id="tab-signin" aria-controls="signin" aria-selected="true">Sign in</button>
         <button type="button" role="tab" id="tab-signup" aria-controls="signup" aria-selected="false" tabindex="-1">Create account</button>
       </div>
+      <p class="small muted" id="why-account" hidden>To send a photo, sign in or create a free account.
+      You can then follow your case in My cases.</p>
       <div id="notice" class="status" role="status" hidden></div>
 
       <form id="signin" role="tabpanel" aria-labelledby="tab-signin" method="post" action="#" novalidate>
@@ -116,6 +118,11 @@ document.querySelector('[role="tablist"]').addEventListener("keydown", function 
   var target = tabs.signin.getAttribute("aria-selected") === "true" ? "signup" : "signin";
   show(target); tabs[target].focus();
 });
+// coming from "Send a photo": most people are new, so start on Create account and say why
+if (next.indexOf("/submit") === 0) {
+  document.getElementById("why-account").hidden = false;
+  if (params.get("mode") !== "signin") { show("signup"); }
+}
 if (params.get("mode") === "signup") { show("signup"); }
 
 document.querySelectorAll("[data-toggle]").forEach(function (toggle) {
@@ -130,7 +137,7 @@ document.querySelectorAll("[data-toggle]").forEach(function (toggle) {
 });
 
 if (!PatientAuth.enabled()) {
-  say("warn", "Patient accounts are not set up on this server. You can still send a photo without an account.");
+  say("warn", "Patient accounts are not set up on this server, so photos cannot be sent here yet.");
   document.querySelectorAll("form button, form input").forEach(function (n) { n.disabled = true; });
 } else if (PatientAuth.current()) {
   window.location.replace(next);                       // already signed in

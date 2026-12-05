@@ -33,7 +33,8 @@ def test_doctor_routes_work_with_a_session():
     assert client.get("/queue").status_code == 200
 
 
-def test_patients_and_monitors_need_no_login():
+def test_sending_a_case_needs_an_account_but_monitoring_does_not():
     client = real_client()
-    assert client.post("/cases", files=PHOTO).status_code == 201
+    assert client.post("/cases", files=PHOTO).status_code == 401
+    assert client.app.state.queue_store.open_cases() == []
     assert client.get("/metrics").status_code == 200

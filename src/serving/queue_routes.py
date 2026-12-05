@@ -1,8 +1,8 @@
 """Review-queue endpoints: patients submit cases, dermatologists see the ranked queue and decide.
 
-The patient side never gets a score, a tier or a position in the line. A case sent with a
-Firebase sign-in belongs to that patient (they can follow it in the app and get push
-notifications); without one it is anonymous, as from the web form.
+The patient side never gets a score, a tier or a position in the line. Sending a case needs a
+patient account (Firebase sign-in): the case belongs to that patient, who can follow it in the app
+or on /my-cases and gets push notifications. Checking a photo (/photo-check) needs no account.
 """
 import io
 import uuid
@@ -18,7 +18,7 @@ from src.queue.ranker import Case, QueueConfig, days_waiting, rank, score
 from src.queue.views import arrange
 from src.serving.answers import case_details
 from src.serving.auth import require_doctor
-from src.serving.identity import User, optional_user
+from src.serving.identity import User, require_user
 from src.serving.notify import notify_patient
 from src.serving.photos import media_type
 from src.serving.services import case_store, photo_store, push_sender
@@ -61,7 +61,7 @@ def add_queue_routes(app: FastAPI, score_photo: Callable[..., Awaitable[Dict[str
                           q_changed: Optional[str] = Form(None), q_bleed: Optional[str] = Form(None),
                           q_elevation: Optional[str] = Form(None), sex: Optional[str] = Form(None),
                           age: Optional[str] = Form(None),
-                          user: Optional[User] = Depends(optional_user)) -> Dict[str, str]:
+                          user: User = Depends(require_user)) -> Dict[str, str]:
         data = await photo.read()
         if len(data) > MAX_PHOTO_BYTES:
             raise HTTPException(413, "photo is too large (limit 10 MB)")
@@ -80,7 +80,7 @@ def add_queue_routes(app: FastAPI, score_photo: Callable[..., Awaitable[Dict[str
             tier, p_urgent, scored_by = "priority", 0.0, "fallback"   # model down: first come, first served
         case_id = uuid.uuid4().hex[:12]
         photo_file = f"{case_id}{extension}"        # built by us, never from the uploaded filename
-        patient_id = user.uid if user else None
+        patient_id = user.uid
         photos = photo_store(app)
         photos.save(photo_file, data)
         try:
@@ -89,8 +89,7 @@ def add_queue_routes(app: FastAPI, score_photo: Callable[..., Awaitable[Dict[str
         except Exception:
             photos.delete(photo_file)
             raise
-        if patient_id:
-            background.add_task(notify_patient, store(), push_sender(app), patient_id, "case_received", case_id)
+        background.add_task(notify_patient, store(), push_sender(app), patient_id, "case_received", case_id)
         return {"case_id": case_id, "status": "received"}
 
     @app.get("/metrics", response_class=PlainTextResponse)

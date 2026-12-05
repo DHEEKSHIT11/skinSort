@@ -48,7 +48,7 @@ These files are shared by every page:
 
 | Page | `id`s |
 |---|---|
-| `patient.html` | `form`, `photo`, `preview`, `preview-img`, `preview-name`, `photo-status`, `override`, `override-box`, `questions`, `review`, `form-status`, `confirm`, `summary`, `send`, `edit`, `send-status`, `done`, `reference`, `tracked`, `done-my-cases`, `account-link`, `account-hint` |
+| `patient.html` | `form`, `photo`, `preview`, `preview-img`, `preview-name`, `photo-status`, `override`, `override-box`, `questions`, `review`, `form-status`, `confirm`, `summary`, `send`, `edit`, `send-status`, `done`, `reference`, `tracked`, `done-my-cases`, `account-link`, `account-needed`. Also the small script in `<head>` that sends signed-out visitors to `/account` |
 | `patients.html` | `quick-photo`, `quick-pick-label`, `quick-result`, `quick-img`, `quick-status`, `quick-use`, `quick-use-label`, `tips-grid`, `account-link`. Also classes `steps`, `step`, `reveal` and attribute `data-show` |
 | `login.html` | `form`, `username-label`, `password`, `show`, `caps`, `submit`, `submit-label`, `message`, `notice`, `model-status`, `model-status-text`, `login-config` |
 | `account.html` | `tab-signin`, `tab-signup`, `signin`, `signup`, `signin-email`, `forgot`, `notice`. Also class `auth-submit` and attribute `data-toggle` |
