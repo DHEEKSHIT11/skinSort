@@ -2,6 +2,8 @@
 # touches the model code (course Github_Labs pytest workflows). A new data version
 # (Data-Pipeline/dvc.lock) on a push also triggers it. When this passes on main,
 # model-pipeline-cd.yml trains, validates, checks bias, registers and deploys the model.
+# Pull requests run it whatever they touch: main is protected and needs the "model tests" check
+# to pass before merging, and a check that never runs would block the merge.
 name: model-pipeline-ci
 
 on:
@@ -9,8 +11,6 @@ on:
     paths: ["src/**", "tests/**", "params.yaml", "requirements-model.txt", "requirements-dev.txt",
             "pytest.ini", ".flake8", "docker/**", ".github/workflows/model-pipeline-*.yml", "Data-Pipeline/dvc.lock"]
   pull_request:
-    paths: ["src/**", "tests/**", "params.yaml", "requirements-model.txt", "requirements-dev.txt",
-            "pytest.ini", ".flake8", "docker/**", ".github/workflows/model-pipeline-*.yml"]
   workflow_dispatch:
 
 env:
@@ -19,6 +19,7 @@ env:
 
 jobs:
   test:
+    name: model tests          # required check on main (branch protection)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

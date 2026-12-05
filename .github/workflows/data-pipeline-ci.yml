@@ -1,14 +1,18 @@
-# Lint and unit-test the data pipeline on every push and pull request.
+# Lint and unit-test the data pipeline on every push and pull request; Slack alert on failure.
+# A failure on main also stops model-pipeline-cd from publishing or deploying that commit.
 name: data-pipeline-ci
 
 on:
   push:
     paths: ["Data-Pipeline/**", ".github/workflows/data-pipeline-ci.yml"]
-  pull_request:
-    paths: ["Data-Pipeline/**", ".github/workflows/data-pipeline-ci.yml"]
+  pull_request:                  # every PR: "data pipeline tests" is a required check on main
+
+env:
+  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
 jobs:
   test:
+    name: data pipeline tests  # required check on main (branch protection)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -23,3 +27,15 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: flake8 .
       - run: pytest -v
+      - name: Notify on failure
+        if: failure()
+        working-directory: .           # src/notify.py lives at the repository root
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+        run: |
+          pip install -q requests
+          python -m src.notify --status failure --title "data pipeline tests (${{ github.ref_name }})"
