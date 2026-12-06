@@ -1,0 +1,272 @@
+# Deploying SkinSort
+
+SkinSort is deployed to the **cloud** on **Google Cloud Platform**, with **Cloud Run** as the
+service: one container holds the FastAPI API, the web pages and the triage model. Around it:
+
+| Piece | Service | What it does |
+|---|---|---|
+| Public address | Firebase Hosting, https://skinsortapp.web.app | Forwards every request to Cloud Run (`firebase.json`) |
+| API + model | Cloud Run service `skinsort` (us-central1) | Serves `/triage`, the patient and doctor pages, the review queue |
+| Images and models | Artifact Registry (`skinsort`, `skinsort-models`), GCS `gs://skinsort-data-asdr/models/` | Versioned serving images (`skinsort-serving:vN`) and model registry |
+| Data | Firestore, GCS `gs://<project>-case-photos` (private) | Cases, decisions, accounts; case photos |
+| Sign-in | Firebase Authentication | Patients and dermatologists (role in the token) |
+| CI/CD | GitHub Actions + Workload Identity Federation (no keys) | Test, train, gate, build, deploy, monitor |
+| Monitoring | Cloud Monitoring + Cloud Logging, Slack, e-mail | Uptime, errors, latency, data drift, model decay |
+
+```mermaid
+flowchart LR
+    Dev[git push / merge to main] --> CI[model tests + data pipeline tests]
+    CI --> CD[model-pipeline-cd: CI gate → DVC data → train → validate → bias → compare with deployed → registry → image]
+    CD --> AP{approval on?}
+    AP -->|approved / off| DEP[deploy/deploy.sh: revision without traffic → smoke test → switch → public check / rollback]
+    DEP --> RUN[Cloud Run skinsort] --> WEB[skinsortapp.web.app]
+    MON[model-monitoring, daily: drift + decay] -->|threshold crossed| CD
+    RUN --> CM[Cloud Monitoring: uptime, 5xx, latency, dashboard] --> Mail[e-mail]
+    CD --> Slack[Slack #pipeline-alerts]
+    MON --> Slack
+```
+
+Every deploy step is a script in the repository; nothing is clicked in a console.
+
+| File | Purpose |
+|---|---|
+| `deploy/config.env` | All cloud settings (project, region, service size, buckets, site name) |
+| `deploy/setup_gcp.sh` | One-time setup of Google Cloud, Firebase and GitHub (safe to run again) |
+| `deploy/deploy.sh` | Deploy one image safely (used by the pipeline and by hand) |
+| `deploy/setup_monitoring.sh` | Uptime check, alert policies and dashboard (`monitoring/cloud/`) |
+| `deploy/approval.sh` | Turn the human approval before deploys on or off |
+| `.github/workflows/model-pipeline-cd.yml` | Retrain → validate → registry → image → deploy |
+| `.github/workflows/model-monitoring.yml` | Daily drift and decay check; triggers retraining |
+| `src/serving/smoke.py` | The post-deploy test (model inference included) |
+| `docker/Dockerfile`, `docker-compose.yml` | The images, and the full stack locally (`monitoring/README.md`) |
+
+---
+
+## 1. Prerequisites (fresh machine)
+
+You need a Google Cloud project with billing, admin rights on the GitHub repository, and these tools:
+
+```bash
+# macOS (Homebrew)
+brew install git python@3.11 gh node
+brew install --cask google-cloud-sdk
+npm install -g firebase-tools
+
+# Debian / Ubuntu
+sudo apt-get install -y git python3.11 python3.11-venv curl nodejs npm
+curl -sSL https://sdk.cloud.google.com | bash && exec -l $SHELL
+npm install -g firebase-tools
+# gh: https://github.com/cli/cli/blob/trunk/docs/install_linux.md
+```
+
+Log in (each opens a browser once):
+
+```bash
+gcloud auth login
+gcloud auth application-default login      # for the Python tools (admin script, monitoring)
+gcloud config set project <PROJECT_ID>
+firebase login
+gh auth login
+```
+
+## 2. Get the code
+
+```bash
+git clone https://github.com/DHEEKSHIT11/skinSort.git && cd skinSort
+python3.11 -m venv .venv-model && source .venv-model/bin/activate
+pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0 torchvision==0.29.2
+pip install -r requirements-dev.txt         # model + tests; enough for the smoke test and admin script
+```
+
+## 3. One-time cloud setup
+
+```bash
+PROJECT_ID=<PROJECT_ID> GITHUB_REPO=<owner>/<repo> deploy/setup_gcp.sh
+```
+
+It checks each item and creates only what is missing, so it is safe to run on a project that is
+already set up (it then only reports `exists`). In order:
+
+1. Enables the APIs (Cloud Run, Artifact Registry, Firestore, IAM, Monitoring, Firebase, ...).
+2. Artifact Registry repositories `skinsort` (images) and `skinsort-models` (model packages).
+3. Buckets: the data / model-registry bucket and the private case-photo bucket.
+4. Firestore database; its rules deny all direct access (`firestore.rules`).
+5. Service accounts `skinsort-serving` (runs the service) and `skinsort-pipeline` (GitHub Actions).
+6. Least-privilege roles for both (Firestore, FCM, one bucket each, deploy rights, metric writing).
+7. Workload Identity Federation: only this GitHub repository can act as the pipeline account; no key files.
+8. Firebase: project, web app and its API key, email/password sign-in, Firestore rules.
+9. The Cloud Run service (public), with a placeholder image until the first deploy.
+10. Firebase Hosting site `skinsortapp` → https://skinsortapp.web.app.
+11. GitHub: the secrets the workflows use, the `production` environment, and protection on `main`
+    (pull requests only; `model tests` and `data pipeline tests` must pass).
+12. Monitoring (`deploy/setup_monitoring.sh`): uptime check, four alert policies e-mailed to you, dashboard.
+
+Optional: Slack alerts. Create an incoming webhook for your channel and run
+`gh secret set SLACK_WEBHOOK_URL --repo <owner>/<repo>`.
+
+The training pipeline also needs the versioned data (DVC remote in the data bucket, made by the data
+pipeline, `Data-Pipeline/README.md`) and the GPU-trained image backbone at
+`gs://<data bucket>/models/backbones/efficientnet_b3/best.pt` (`python -m src.training.train` on a GPU machine).
+
+## 4. Deploy
+
+**Automatically.** Every merge to `main` that changes the code runs:
+
+1. `model-pipeline-ci`: lint and unit tests.
+2. `model-pipeline-cd`, job `pipeline`:
+   - CI gate: stops if any CI run on the commit failed;
+   - pulls the latest DVC data and the backbone;
+   - trains, validates, checks bias and selects the model;
+   - registry gate, then a comparison with the deployed model: if the new one is worse, nothing is
+     pushed and the deployed version stays;
+   - pushes the model to GCS and Artifact Registry, and builds and pushes `skinsort-serving:vN`.
+3. `model-pipeline-cd`, job `deploy` runs `deploy/deploy.sh`, which:
+   - deploys the image as a new Cloud Run revision with **no traffic**;
+   - smoke-tests it: the model loads and scores a photo, the pages load, sign-in rules hold;
+   - moves all traffic to it;
+   - checks https://skinsortapp.web.app, and goes back to the previous revision if that fails.
+4. Slack reports each result. The deploy status is also in the Actions run and in the repository's
+   **Deployments** (environment `production`).
+
+**Approval.** A required reviewer can be switched on for extra safety (for example, before a
+demo). Then the deploy job waits for **Review deployments → Approve** in GitHub Actions. Switch it
+off for fully automatic deploys:
+
+```bash
+deploy/approval.sh          # show the current setting
+deploy/approval.sh off      # fully automatic
+deploy/approval.sh on       # wait for your approval
+```
+
+**By hand:**
+
+```bash
+gh workflow run model-pipeline-cd.yml          # the whole pipeline, from main
+# or deploy an image that is already in Artifact Registry:
+FIREBASE_API_KEY=<web api key> PYTHON=.venv-model/bin/python \
+  deploy/deploy.sh us-central1-docker.pkg.dev/<PROJECT_ID>/skinsort/skinsort-serving:v22
+```
+
+## 5. Verify the deployment
+
+```bash
+URL=https://skinsortapp.web.app
+curl -s $URL/health                                    # {"status":"ok","model_loaded":true,"model":{...}}
+curl -s -F photo=@path/to/skin_photo.jpg -F q_itch=6 -F q_grew=yes -F age=60 -F sex=female \
+     $URL/triage                                       # model inference: triage tier and probabilities
+python -m src.serving.smoke $URL                       # the full post-deploy check, PASS / FAIL per line
+```
+
+In a browser:
+- Patients: open https://skinsortapp.web.app, create an account, send a photo, and see it in **My cases**.
+- Dermatologists: an admin first gives the account the doctor role:
+  `python -m src.serving.admin make-doctor <email> --project <PROJECT_ID>`.
+  Then sign in at https://skinsortapp.web.app/login and review the queue.
+
+## 6. Logs and monitoring (the service)
+
+- **Dashboard**: Cloud Monitoring → Dashboards → **SkinSort**. It shows requests by status, response
+  time p50/p95, 5xx errors, instances, memory, the uptime check, and the model charts (section 7).
+- **Uptime check**: `/health` on the public address every 5 minutes, from several regions. It must
+  report `"model_loaded":true`.
+- **Alert policies** (e-mail), defined in `monitoring/cloud/alerts/`:
+  - site down or model not loaded;
+  - more than 5 server errors in 5 minutes;
+  - p95 latency above 15 s for 10 minutes;
+  - model needs retraining.
+- **Logs**: Cloud Run → `skinsort` → Logs, or
+  `gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="skinsort"' --limit 50`.
+  The API logs every case received, every push notification and every error.
+- **Pipeline logs**: each GitHub Actions run, plus Slack `#pipeline-alerts`.
+- **Queue metrics**: `GET /metrics` in Prometheus format (`docs/queue_metrics.md`). Locally,
+  `docker compose up` runs Prometheus and Grafana on it (`monitoring/README.md`).
+
+## 7. Model monitoring and automatic retraining
+
+`.github/workflows/model-monitoring.yml` runs every day at 13:00 UTC, or by hand from Actions. It
+runs `python -m src.monitoring.check` on the live Firestore data. Thresholds are in
+`configs/monitoring.yaml`.
+
+| Check | How | Threshold |
+|---|---|---|
+| Data drift | PSI of each input vs the training photos (`configs/monitoring_reference.json`): photo brightness, contrast, sharpness (measured by the server on upload), age, sex, the six answers | ≥ 2 inputs with PSI > 0.25 |
+| Prediction drift | Share of cases the model flags urgent vs the validation share (0.52) | shift > 0.20 |
+| Model decay | Urgent recall from the dermatologists' decisions (the model's tier is stored next to theirs) | < 0.70, with ≥ 10 urgent decisions |
+| Warnings only | PSI 0.10–0.25, override rate > 0.60 | Slack warning |
+
+At least 30 cases (drift) or 20 decisions (decay) in the 30-day window are needed; with fewer, the
+check reports `not-enough-data` and triggers nothing.
+
+When a threshold is crossed:
+1. Slack: "Retraining triggered", with the reasons.
+2. `model-pipeline-cd` starts. It pulls the latest data, retrains, validates and compares with the
+   deployed model. It deploys **only if the new model is at least as good**; otherwise the current
+   one stays.
+3. The Cloud Monitoring alert "model needs retraining" e-mails you.
+
+A retrain is not triggered again within 7 days (`cooldown_days`).
+
+Every run also writes its numbers to Cloud Monitoring (`custom.googleapis.com/skinsort/*`), so the
+dashboard charts drift and decay over time. The report is attached to the Actions run.
+
+Privacy: the check reads only answers, age, sex, the photo measurements and decisions. Photos,
+names and e-mails never leave Google Cloud.
+
+```bash
+gh workflow run model-monitoring.yml                              # check now
+gh workflow run model-monitoring.yml -f force_retrain=true        # demo: start retraining regardless
+CASE_STORE=firestore FIREBASE_PROJECT_ID=<PROJECT_ID> python -m src.monitoring.check   # same check locally
+python -m src.monitoring.reference      # rebuild the reference after a new data version or model
+```
+
+## 8. Rollback
+
+- **Automatic.** A revision that fails its smoke test never gets traffic. If the public check fails
+  after the switch, traffic goes back to the previous revision.
+- **By hand**, to any earlier revision:
+  ```bash
+  gcloud run revisions list --service skinsort --region us-central1
+  gcloud run services update-traffic skinsort --region us-central1 --to-revisions <revision>=100
+  ```
+- **Model registry**: `python -m src.training.registry rollback-gcs --image us-central1-docker.pkg.dev/<PROJECT_ID>/skinsort/skinsort-serving`.
+
+## 9. Costs and cleanup
+
+Cloud Run scales to zero (`MIN_INSTANCES=0`), and request-based billing charges only while
+requests run. The uptime check's requests every few minutes also keep the instance warm. Firestore,
+Hosting, uptime checks and alerting stay within the free tiers at this traffic.
+
+Before a live demo, `MIN_INSTANCES=1` removes the ~35 s cold start entirely:
+
+```bash
+gcloud run services update skinsort --region us-central1 --min-instances 1   # then back to 0
+```
+
+To remove everything, delete the Cloud Run service, the Hosting site, the buckets and the
+Artifact Registry repositories, or simply the whole project.
+
+## 10. Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `Permission denied` in the deploy job | Re-run `deploy/setup_gcp.sh` (step 6 grants `run.developer` and `serviceAccountUser`) |
+| Deploy job waits forever | Approval is on: approve it, or run `deploy/approval.sh off` |
+| Smoke test: `/health: model not loaded` | The image has no model; check the pipeline's export step and `MODEL_DIR` |
+| Doctor login fails on skinsortapp.web.app | Firebase Hosting passes only the `__session` cookie; check `COOKIE` in `src/serving/auth.py` |
+| Monitoring says `not-enough-data` | Expected until 30 cases / 20 decisions arrive in the window |
+| First request takes ~35 s | Cold start; see section 9 |
+
+---
+
+## Video outline (5–10 minutes, fresh environment)
+
+1. **0:00 What and where.** Cloud deployment on GCP Cloud Run, behind https://skinsortapp.web.app; the diagram above.
+2. **0:45 Fresh machine.** Install the tools (section 1), log in, clone, create the venv (section 2).
+3. **2:00 Setup.** Run `deploy/setup_gcp.sh`. It reports each step; on the existing project, everything is `exists`.
+4. **3:00 Trigger a deploy.** Make a small change on a branch and open a PR. Show both required checks, then merge.
+5. **3:45 Pipeline.** In Actions, follow the CI gate → train → validate → bias → compare → registry → image steps.
+6. **5:00 Deploy job.** Show `deploy/deploy.sh` at work: the revision without traffic, the smoke-test PASS lines, the switch. Show the Slack message.
+7. **6:00 Verify.** `curl /health`, then `curl /triage` with a photo (inference), then the site in a browser: patient sends a photo, doctor reviews it.
+8. **7:00 Monitoring.** The Cloud Monitoring dashboard, the uptime check and the alert policies; Cloud Run logs.
+9. **8:00 Drift and retraining.** Run `model-monitoring` by hand with `force_retrain=true`. Show the report, the "Retraining triggered" Slack message and the new `model-pipeline-cd` run.
+10. **9:15 Rollback.** Show the revisions list and the one-line rollback; the smoke test protects the site automatically.

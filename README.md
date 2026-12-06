@@ -228,7 +228,7 @@ docker run --rm --shm-size=2g -v "$PWD:$PWD" -w "$PWD" skinsort-trainer src.trai
 On a GPU machine, build the trainer with CUDA PyTorch and run the backbone training there:
 `TORCH_INDEX=https://download.pytorch.org/whl/<cuda version> docker compose -f docker/docker-compose.yml --profile gpu run backbones`.
 
-The root `docker-compose.yml` (web app, inference service, monitoring) and root `dvc.yaml` are placeholders for later phases.
+The root `docker-compose.yml` runs the whole stack locally: the API with the exported model, Prometheus and Grafana (`docker compose up`, see [monitoring/README.md](monitoring/README.md)), plus the trainer (`--profile train`, `--profile gpu`). The root `dvc.yaml` is a placeholder; the data pipeline's DVC stages live in `Data-Pipeline/`.
 
 The API used by the web pages and the mobile app (Firebase sign-in, patient endpoints, push
 notifications, server settings) is described in [docs/api.md](docs/api.md).
@@ -268,7 +268,10 @@ flowchart TD
 3. Compare with the deployed model (`gs://.../skinsort-triage/latest.json`, validation AUC may not drop more than 0.01); if the new one is worse nothing is pushed, so the deployed version stays.
 4. A bias gap above `bias.max_recall_gap` sends an alert to Slack (`#pipeline-alerts`, the same channel as the data pipeline alerts, posted by the "SkinSort Model Pipeline" Slack app).
 5. Push the model to GCS (versioned), the same model as a versioned package to Artifact Registry (`skinsort-models`), and the serving image to Artifact Registry; Slack message on success or failure (optional email copy). Manual rollback of the model and the image: `python -m src.training.registry rollback-gcs --image us-central1-docker.pkg.dev/skinsort-512623/skinsort/skinsort-serving` (tested live).
-6. Deploy (job `deploy`, GitHub environment `production`): waits until a reviewer presses **Approve** in GitHub Actions (Slack says the image is ready). Then the image goes to Cloud Run (service `skinsort`, us-central1) as a new revision with no traffic, `python -m src.serving.smoke` checks it (the model loads and scores a photo, every page loads, sign-in rules hold), traffic moves to it, and the public address https://skinsortapp.web.app is checked again; if that fails, traffic goes back to the previous revision. Slack reports the result either way.
+6. Deploy (job `deploy`, GitHub environment `production`, `deploy/deploy.sh`): the image goes to Cloud Run (service `skinsort`, us-central1) as a new revision with no traffic; `python -m src.serving.smoke` checks it (the model loads and scores a photo, every page loads, sign-in rules hold); traffic moves to it; the public address https://skinsortapp.web.app is checked again, and traffic goes back to the previous revision if that fails. Slack reports the result either way. A human approval before this step can be switched on or off with `deploy/approval.sh`.
+7. Monitoring and retraining (`.github/workflows/model-monitoring.yml`, daily): data drift (PSI of photo measurements, age, sex and answers vs the training photos), prediction drift and model decay (urgent recall from the dermatologists' decisions), thresholds in `configs/monitoring.yaml`. When one is crossed: Slack "retraining triggered" and `model-pipeline-cd` starts (it deploys only if the new model is at least as good). The service itself is watched by Cloud Monitoring (uptime check, alert policies, dashboard: `monitoring/cloud/`).
+
+**Setting it up from scratch, verifying it, rollback and the video walkthrough: [docs/deployment.md](docs/deployment.md).** One command creates the cloud side: `deploy/setup_gcp.sh`.
 
 Live since 2026-11-15: three green CD runs on `main` deployed v1–v3 ([evidence](docs/model_pipeline_evidence.md)). Image backbones need a GPU and are trained on the GCP VM, not in GitHub Actions; the CD downloads them from `gs://skinsort-data-asdr/models/backbones/`. With `main` protected and the deploy waiting for approval, nothing reaches the live site without passing CI and a human sign-off. The site: https://skinsortapp.web.app (Firebase Hosting in front of Cloud Run).
 

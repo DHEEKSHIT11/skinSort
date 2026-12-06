@@ -14,8 +14,8 @@
 #      tests) and stops if any failed, so a commit with failing CI is never published or deployed
 #   5. push the model to GCS (versioned, version.txt), the same model as a versioned package to
 #      Artifact Registry (generic repo skinsort-models) and the serving image to Artifact Registry
-#   6. job "deploy" waits for approval (GitHub environment "production", required reviewer; Slack says
-#      when it is ready), then deploys to Cloud Run (service skinsort, us-central1) as a new revision with NO traffic, smoke
+#   6. job "deploy" (GitHub environment "production"; a required reviewer can be switched on or off with
+#      deploy/approval.sh) runs deploy/deploy.sh: Cloud Run (service skinsort, us-central1), new revision with NO traffic, smoke
 #      test it (python -m src.serving.smoke: model loads and scores a photo, pages, sign-in rules),
 #      then move all traffic to it and smoke test the public address https://skinsortapp.web.app.
 #      If that last check fails, traffic goes back to the previous revision. Settings (env vars,
@@ -211,7 +211,7 @@ jobs:
         if: success()
         run: |
           python -m src.notify --status success --title "model pipeline" \
-            --details "Image v${{ steps.image.outputs.version }} is built. Approve the deploy to ${SITE_URL} in GitHub Actions (Review deployments)."
+            --details "Image v${{ steps.image.outputs.version }} is built and goes to ${SITE_URL} next (if approval is on: Review deployments in GitHub Actions)."
       - name: Notify failure
         if: failure()
         run: python -m src.notify --status failure --title "model pipeline"
@@ -254,30 +254,12 @@ jobs:
         with:
           project_id: ${{ secrets.GCP_PROJECT_ID }}
 
-      - name: Deploy to Cloud Run as a new revision with no traffic
-        run: |
-          IMAGE="${GCP_REGION}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/${REPOSITORY}/skinsort-serving"
-          describe() { gcloud run services describe "$SERVICE" --region "$GCP_REGION" --format=json; }
-          # the revision serving visitors now, to roll back to if the public check fails
-          PREVIOUS=$(describe | python -c "import json,sys; print(next(t['revisionName'] for t in json.load(sys.stdin)['status']['traffic'] if t.get('percent') == 100))")
-          gcloud run deploy "$SERVICE" --region "$GCP_REGION" --image "${IMAGE}:v${VERSION}" \
-            --no-traffic --tag candidate --quiet
-          CANDIDATE_URL=$(describe | python -c "import json,sys; print(next(t['url'] for t in json.load(sys.stdin)['status']['traffic'] if t.get('tag') == 'candidate'))")
-          echo "PREVIOUS=$PREVIOUS" >> "$GITHUB_ENV"
-          echo "CANDIDATE_URL=$CANDIDATE_URL" >> "$GITHUB_ENV"
-          echo "new revision (no traffic yet): $CANDIDATE_URL; serving now: $PREVIOUS"
-
-      - name: Smoke test the new revision (visitors still on the previous one)
-        run: python -m src.serving.smoke "$CANDIDATE_URL"
-
-      - name: Move all traffic to the new revision, check the public address, roll back if it fails
-        run: |
-          gcloud run services update-traffic "$SERVICE" --region "$GCP_REGION" --to-latest --quiet
-          if ! python -m src.serving.smoke "$SITE_URL" --wait 120; then
-            echo "::error::$SITE_URL failed after the switch; rolling back to $PREVIOUS"
-            gcloud run services update-traffic "$SERVICE" --region "$GCP_REGION" --to-revisions "$PREVIOUS=100" --quiet
-            exit 1
-          fi
+      - name: Deploy (new revision without traffic -> smoke test -> switch -> public check, rollback on failure)
+        env:
+          PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          PYTHON: python
+        run: deploy/deploy.sh "${GCP_REGION}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/${REPOSITORY}/skinsort-serving:v${VERSION}"
 
       - name: Notify success
         if: success()

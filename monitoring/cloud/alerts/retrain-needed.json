@@ -1,0 +1,16 @@
+{
+  "displayName": "SkinSort: model needs retraining (drift or decay)",
+  "documentation": {"content": "The daily model check (.github/workflows/model-monitoring.yml) found data drift or model decay and started the training pipeline. See the monitoring report in GitHub Actions and the Slack message in #pipeline-alerts.", "mimeType": "text/markdown"},
+  "combiner": "OR",
+  "conditions": [{
+    "displayName": "retrain_needed = 1",
+    "conditionThreshold": {
+      "filter": "metric.type=\"custom.googleapis.com/skinsort/retrain_needed\" AND resource.type=\"global\"",
+      "aggregations": [{"alignmentPeriod": "3600s", "perSeriesAligner": "ALIGN_MAX"}],
+      "comparison": "COMPARISON_GT", "thresholdValue": 0.5, "duration": "0s",
+      "trigger": {"count": 1}
+    }
+  }],
+  "alertStrategy": {"autoClose": "86400s"},
+  "notificationChannels": ["__CHANNEL__"]
+}
