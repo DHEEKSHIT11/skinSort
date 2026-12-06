@@ -37,8 +37,9 @@ ingest_fitzpatrick17k ───┘                └─ harmonize ─ image_sta
 | `bias_slicing` | Fairlearn slices by sex, age, body site, skin tone, source; reweighing + ThresholdOptimizer; Slack warning on large gaps (never stops) | `logs/bias_report.md/.json`, `data/processed/sample_weights.csv` |
 | `version_processed_data` | `dvc commit` + `dvc push` of all stage outputs | `dvc.lock` |
 
-Downloads run in parallel. Every task retries twice with exponential back-off
-and sends an alert when it finally fails. The same steps are declared in
+Downloads run in parallel. Tasks retry twice with exponential back-off (the two
+DVC versioning tasks once, the three validation tasks not at all) and send an
+alert when they finally fail. The same steps are declared in
 `dvc.yaml`, so `dvc repro` rebuilds the processed data without Airflow.
 
 ## Preprocessing decisions
@@ -131,9 +132,9 @@ covers delivered, malformed, redirected and revoked webhooks.
 
 * **Representation:** images and urgent rate per slice (sex, age group, body
   site, skin tone, source) in each split.
-* **Performance:** no image model exists yet, so a proxy model (logistic
-  regression on age, sex, body site and image statistics) is trained on `train`
-  and scored on `test` + `pad_test`. Fairlearn's `MetricFrame` reports **urgent
+* **Performance:** the data pipeline does not use the trained models, so a
+  proxy model (logistic regression on age, sex, body site and image statistics)
+  is trained on `train` and scored on `test` + `pad_test`. Fairlearn's `MetricFrame` reports **urgent
   recall** per group. A gap is only judged for groups with at least 20 urgent cases.
 
 **Findings (proxy model, current data)**
@@ -192,9 +193,12 @@ Because a missed urgent case is the costliest error in triage, we prefer
 group-aware thresholds, which fit SkinSort's existing safety threshold. Neither
 method fixes the root cause: more data for younger patients and darker skin
 types. Reweighing weights are exported to `data/processed/sample_weights.csv`
-(never changing `dataset.csv`) so the modelling stage can re-test both methods
-on the image model. All numbers come from a proxy model and are recomputed for
-the final model; the full report is regenerated each run in `logs/bias_report.md`.
+(never changing `dataset.csv`). The model pipeline computes the same Kamiran &
+Calders weights itself for the phone model and ships group-aware thresholds;
+the final model's bias results are in section 5 of
+[docs/model_pipeline_report.md](../docs/model_pipeline_report.md). All numbers
+here come from the proxy model; the full report is regenerated each run in
+`logs/bias_report.md`.
 
 ## Pipeline flow optimisation (Airflow Gantt)
 
@@ -325,8 +329,11 @@ Downloads are idempotent: files already recorded in a dataset's
 * `version_raw_data` updates `Data-Pipeline/data/raw.dvc`. Commit that pointer file
   so the data version is recorded in Git history:
   `git add Data-Pipeline/data/raw.dvc && git commit -m "data: <what changed>"`.
+* `version_processed_data` updates `Data-Pipeline/dvc.lock`, which pins the processed
+  data the model pipeline uses. Commit it too.
 * Teammates get exactly the same data with `dvc pull`.
-* Going back to an older data version: `git checkout <commit> -- Data-Pipeline/data/raw.dvc && dvc checkout`.
+* Going back to an older data version:
+  `git checkout <commit> -- Data-Pipeline/data/raw.dvc Data-Pipeline/dvc.lock && dvc checkout`.
 
 ## Logging and alerts
 
@@ -347,7 +354,7 @@ Downloads are idempotent: files already recorded in a dataset's
 |---|---|---|
 | ISIC Archive | `api.isic-archive.com/api/v2` | Capped subset per diagnosis group; IDs frozen in `metadata.csv`. The API's reported file size is ~3 KB smaller than the served JPEG, so size is not checked. |
 | HAM10000 | Harvard Dataverse `doi:10.7910/DVN/DBW86T` | `image_id` values are ISIC IDs, which makes ISIC/HAM de-duplication exact. |
-| PAD-UFES-20 | Mendeley `zr7vgbcyr2` v1 | Only dataset with patient answers (itch, grew, hurt, changed, bleed). |
+| PAD-UFES-20 | Mendeley `zr7vgbcyr2` v1 | Only dataset with patient answers (itch, grew, hurt, changed, bleed, elevation). |
 | Fitzpatrick17k | `github.com/mattgroh/fitzpatrick17k` | **Fairness evaluation only, never redistributed.** As of Oct 2026 all `dermaamin.com` links (~76% of rows) return 404; only `atlasdermatologico.com.br` images (~3.9k) download. `min_success_rate` is set to 0.2 accordingly. |
 
 Licences: HAM10000 and parts of ISIC are CC BY-NC — SkinSort is an academic,

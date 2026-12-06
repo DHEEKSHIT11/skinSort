@@ -1,4 +1,4 @@
 {
-  "API_BASE": "https://skinsort-308908311885.us-central1.run.app",
+  "API_BASE": "https://skinsortapp.web.app",
   "FIREBASE_API_KEY": "<the Firebase web API key of project skinsort-512623>"
 }

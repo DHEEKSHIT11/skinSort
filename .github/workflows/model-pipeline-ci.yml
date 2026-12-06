@@ -8,8 +8,10 @@ name: model-pipeline-ci
 
 on:
   push:
-    paths: ["src/**", "tests/**", "params.yaml", "requirements-model.txt", "requirements-dev.txt",
-            "pytest.ini", ".flake8", "docker/**", ".github/workflows/model-pipeline-*.yml", "Data-Pipeline/dvc.lock"]
+    # everything that ends up in the deployed service: code, its configs (built into the image), deploy settings
+    paths: ["src/**", "tests/**", "configs/**", "deploy/**", "params.yaml", "requirements-model.txt",
+            "requirements-dev.txt", "pytest.ini", ".flake8", "docker/**", ".github/workflows/model-pipeline-*.yml",
+            "Data-Pipeline/dvc.lock"]
   pull_request:
   workflow_dispatch:
 

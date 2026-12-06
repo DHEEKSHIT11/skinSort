@@ -99,15 +99,18 @@ jobs:
             retrain)
               cooldown=$(python -c "import yaml; print(yaml.safe_load(open('configs/monitoring.yaml'))['cooldown_days'])")
               since=$(date -u -d "-${cooldown} days" +%Y-%m-%dT%H:%M:%SZ)
+              # only retrains that real monitoring started count; manual and simulated (demo) runs do not
               recent=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow model-pipeline-cd.yml --event workflow_dispatch \
-                         --limit 20 --json createdAt --jq "[.[] | select(.createdAt > \"$since\")] | length")
+                         --limit 30 --json createdAt,displayTitle \
+                       --jq "[.[] | select(.createdAt > \"$since\" and (.displayTitle | endswith(\"(monitoring)\")))] | length")
               if [ "$FORCE" != "true" ] && [ "$recent" -gt 0 ]; then
                 python -m src.notify --status drift-warning --title "model monitoring" --details \
                   "Retraining is needed ($REASONS), but the training pipeline already ran in the last $cooldown days, so no new run was started."
               else
-                gh workflow run model-pipeline-cd.yml --repo "$GITHUB_REPOSITORY" --ref main
+                trigger=monitoring; [ "$FORCE" = true ] && trigger=manual; [ "${SIMULATED:-none}" != none ] && trigger=simulated
+                gh workflow run model-pipeline-cd.yml --repo "$GITHUB_REPOSITORY" --ref main -f trigger="$trigger"
                 python -m src.notify --status retrain --title "model monitoring" --details \
-                  "Retraining triggered: $REASONS. model-pipeline-cd is starting: latest data, retrain, validate, compare with the deployed model; it deploys only if the new model is at least as good."
+                  "Retraining triggered: $REASONS. model-pipeline-cd is starting: latest data, retrain, validate, compare with the deployed model; it deploys only if it passes the model gates (validation AUC at most 0.01 below the deployed model's)."
               fi ;;
             warning)
               python -m src.notify --status drift-warning --title "model monitoring" --details "$REASONS" ;;

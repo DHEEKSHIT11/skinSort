@@ -11,8 +11,10 @@ and every error is JSON in the form `{"detail": "..."}`.
   session cookie has that name.
 - Local: `http://localhost:8080` (iOS simulator) or `http://10.0.2.2:8080` (Android emulator).
 
-**Ground rule for every patient screen:** the API never gives a patient a tier, a score, a
-probability or a place in the queue. The app must not try to show one.
+**Ground rule for every patient screen:** the patient endpoints never give a patient a tier, a
+score, a probability or a place in the queue. The app must not try to show one. (`POST /triage`,
+section 2, does return a tier and probabilities. It is for testing and the post-deploy smoke test;
+no patient screen calls it.)
 
 ---
 
@@ -33,8 +35,8 @@ Authorization: Bearer <idToken>
 - **503** on a sign-in route means the server can't check sign-ins right now (or isn't set up for them). Show "try again shortly".
 
 **The website does the same.** `/account` (sign in, create account, reset password) and
-`/my-cases` use `src/serving/web/patient-auth.js`, which signs in with Firebase's REST API, keeps
-the session in the browser and sends the same bearer token. `/submit` needs a signed-in patient: signed-out visitors are sent to
+`/my-cases` use `src/serving/web/patient-auth.js`, which signs in with Firebase's REST API (settings
+from `GET /auth-config.js`), keeps the session in the browser and sends the same bearer token. `/submit` needs a signed-in patient: signed-out visitors are sent to
 `/account` first, then back to the form.
 
 **Roles**
@@ -43,22 +45,26 @@ the session in the browser and sends the same bearer token. `/submit` needs a si
 
 ### Flows
 
+Push notifications are not switched on in any client yet: neither the Flutter app
+(`mobile/README.md`, "Push notifications") nor the website registers a phone. The steps marked
+"push" below are for when they are.
+
 **Sign up**
-1. `createUserWithEmailAndPassword`.
-2. `POST /me` with `{"name": "..."}`. The server asks Firebase to send the "verify your email" message, which is the registration acknowledgement. **The app must not call `sendEmailVerification` itself**, or the user gets two emails.
-3. Get the FCM token, then `POST /me/devices`.
+1. `accounts:signUp` with email and password.
+2. `POST /me` with `{"name": "..."}`. The server asks Firebase to send the "verify your email" message, which is the registration acknowledgement. **Don't send a verification email yourself on sign-up** (`accounts:sendOobCode`), or the user gets two. A "send it again" button the user taps is fine.
+3. Push: get the FCM token, then `POST /me/devices`.
 
 **Sign in**
-1. `signInWithEmailAndPassword`.
+1. `accounts:signInWithPassword`.
 2. `GET /me`. If `registered` is `false`, call `POST /me`.
-3. `POST /me/devices` with the current FCM token.
+3. Push: `POST /me/devices` with the current FCM token.
 
-**FCM token refresh**
+**FCM token refresh** (push)
 - Listen to `onTokenRefresh` and call `POST /me/devices` again.
 
 **Sign out**
-1. `DELETE /me/devices/{token}`.
-2. Then `FirebaseAuth.signOut()`.
+1. Push: `DELETE /me/devices/{token}`.
+2. Forget the stored ID and refresh tokens.
 
 ---
 
@@ -68,7 +74,8 @@ the session in the browser and sends the same bearer token. `/submit` needs a si
 |---|---|---|
 | `GET /health` | none | Server and model status |
 | `POST /photo-check` | none | Is the photo clear enough? Nothing is stored |
-| `POST /cases` | required | Send a case. It belongs to the patient, who can follow it and gets push notifications |
+| `POST /triage` | none | Score a photo without saving anything (tier and probabilities). For tests and the smoke test only; no patient screen uses it |
+| `POST /cases` | required | Send a case. It belongs to the patient, who can follow it in My cases (and gets push notifications on registered phones) |
 | `POST /me` | required | Create or update the account record (registration) |
 | `GET /me` | required | Who am I |
 | `POST /me/devices` | required | Register this phone for push notifications |
@@ -91,6 +98,20 @@ Multipart form with one field, `photo`. Call it as soon as the user picks a phot
 - The user may still send the photo anyway.
 - Errors: **400** if the file isn't an image, **413** if it's over 10 MB.
 
+### `POST /triage`
+
+The same form fields as `POST /cases` below (without `consent_training`). Nothing is saved and no
+sign-in is needed. Response:
+
+```json
+{"triage": "urgent", "urgent": true, "probabilities": {"routine": 0.61, "priority": 0.28, "urgent": 0.11},
+ "urgent_threshold": 0.0753, "unanswered": ["q_hurt"]}
+```
+
+- `urgent_threshold` is the threshold used for this photo (lower for some sex and age groups).
+- Errors: **400** if the photo can't be scored, **422** if an answer is out of range, **503** if the
+  server has no model.
+
 ### `POST /cases`
 
 Multipart form fields:
@@ -106,7 +127,7 @@ Multipart form fields:
 | `q_elevation` | `"yes"`, `"no"`, or empty | Is it raised above the skin? |
 | `sex` | `"female"`, `"male"`, or empty | Optional |
 | `age` | `"0"` … `"120"`, or empty | Optional, in years |
-| `consent_training` | `"yes"`, or leave it out | Optional opt-in: the patient allows this case to be used to train the model, without name or e-mail. Show it unticked by default; anything but `"yes"` counts as no |
+| `consent_training` | `"yes"`, or leave it out | Optional opt-in: the patient allows this case to be used to train the model, without name or e-mail. Show it unticked by default. Only `"yes"` (or `"true"`, `"1"`, `"on"`) counts as consent; anything else, or no field, is no |
 
 Response **201**:
 
@@ -123,6 +144,7 @@ Errors:
 | 413 | Photo too large |
 | 415 | Photo isn't JPEG or PNG |
 | 422 | An answer is out of range; `detail` says which |
+| 503 | The server can't check sign-ins right now (or isn't set up for them). Show "try again shortly" |
 
 If the model is down, the case is still saved and queued first come, first served. The patient
 sees no difference.
@@ -164,7 +186,8 @@ Body: `{"token": "<FCM registration token>", "platform": "android" | "ios" | "we
 
 ## 3. Push notifications (FCM)
 
-The server sends a notification to every registered phone of the patient:
+The server sends a notification to every registered phone of the patient. No client registers a
+phone yet (section 1, "Flows"), so today the server only logs these:
 
 | `data.event` | When | Title (body text is just as generic) |
 |---|---|---|
@@ -179,8 +202,9 @@ The server sends a notification to every registered phone of the patient:
 
 ## 4. Dermatologist endpoints (web page, scripts)
 
-Each of these accepts the web session cookie **or** `Authorization: Bearer <idToken>` from an
-account with the doctor role. A patient's token gets **403**.
+Each of these, except the last four rows, accepts the web session cookie **or**
+`Authorization: Bearer <idToken>` from an account with the doctor role. A patient's token gets
+**403**.
 
 | Method and path | What it does |
 |---|---|
@@ -190,6 +214,8 @@ account with the doctor role. A patient's token gets **403**.
 | `GET /cases/{case_id}/photo` | Its photo |
 | `POST /cases/{case_id}/decision` | `{"final_tier": "urgent" \| "priority" \| "routine"}`. Closes the case, records which doctor decided, and pushes `case_reviewed` to the patient |
 | `POST /session` | Web login: `{"id_token": "..."}` gives a session cookie (doctor accounts only) |
+| `POST /login` | Local development login: form fields `username` and `password`, checked against `DOCTOR_USER` / `DOCTOR_PASSWORD`, give a session cookie. Off when those are unset (the cloud). Five wrong passwords lock the address out for 5 minutes (**429**) |
+| `POST /logout` | Ends the web session |
 | `GET /metrics` | Prometheus counters (no sign-in) |
 
 ---

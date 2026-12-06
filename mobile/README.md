@@ -38,7 +38,7 @@ Settings are passed at build time with `--dart-define-from-file`. Nothing secret
 cd mobile
 cp dart_defines.example.json dart_defines.json   # gitignored
 # then edit dart_defines.json:
-#   API_BASE          the server, e.g. https://skinsort-308908311885.us-central1.run.app
+#   API_BASE          the server, e.g. https://skinsortapp.web.app
 #                     or a local one, e.g. http://127.0.0.1:8080
 #   FIREBASE_API_KEY  the Firebase web API key of project skinsort-512623
 ```

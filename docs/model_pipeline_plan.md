@@ -5,7 +5,12 @@
 Source of requirements: Canvas "Model Development Guidelines" PDF (Model Pipeline assignment).
 Course reference: [raminmohammadi/MLOps](https://github.com/raminmohammadi/MLOps) labs and Reading Materials (Sessions 8, 10, 12).
 
-Status as of 2026-11-12. ✅ done · 🟡 partly done · ⬜ not started. Nothing has been pushed to Git or GCP yet.
+Frozen working log: the entries run from 2026-11-04 to 2026-11-15 and describe the state at the time
+(✅ done · 🟡 partly done · ⬜ not started). Updated on 2026-12-06: the status column of the table, the heading of
+§3 E and item 12. Current state (2026-12-06): every requirement is done. The code is on
+`main`, and since 2026-11-15 the CD workflow trains, checks and pushes the model to GCS and Artifact Registry on each
+qualifying merge; since v22 it also deploys to Cloud Run (v27 at the time of writing). See the
+[report](model_pipeline_report.md) and the [evidence](model_pipeline_evidence.md).
 
 ## 1. Requirements mapped to our work
 
@@ -15,13 +20,13 @@ Status as of 2026-11-12. ✅ done · 🟡 partly done · ⬜ not started. Nothin
 | 2 | Train several architectures, code that selects the best | best run via `mlflow.search_runs(order_by=['metrics.auc DESC'])` (MLflow Lab2); baseline first (Session 10) | ✅ 3 backbones on an L4 GPU (`train.py`); `select_model.py` ranks them with `search_runs(order_by=...)` and the phone candidates the same way, against 3 baselines. |
 | 3 | Validation on a hold-out set with task metrics | hold-out split + metrics JSON (Github_Labs/Lab2 `evaluate_model.py`) | ✅ `evaluate.py` / `fit_final.py`: calibration + tau on validation only, test scored once; metrics.json, confusion matrix, calibration plot. |
 | 4 | Bias detection by slicing (Fairlearn / TFMA) | Slides only: slicing, TFMA, Fairness Indicators (Session 12) | ✅ `bias.py`: Fairlearn `MetricFrame`, urgent recall (TPR) gap per slice, 95% intervals. |
-| 5 | Bias report + mitigation, documented | Slides: thresholds, re-sampling | ✅ Reports + charts; per-group threshold mitigation on both the image model and the selected phone model (sex and skin-tone gaps closed, acral not), with trade-offs (§3 B). Re-weighting of the fusion head (CPU) not run — documented as next step. |
+| 5 | Bias report + mitigation, documented | Slides: thresholds, re-sampling | ✅ Reports + charts; per-group threshold mitigation on both the image model and the selected phone model (sex and skin-tone gaps closed, acral not), with trade-offs (§3 B). Re-weighting of the fusion head: done later the same day (`fusion_oof_rw`, §3 I), shipped with per-group thresholds for sex and age group. |
 | 6 | Final model selection after bias checking | — | ✅ `select_model.py`: validation filters → `search_runs` ranking → bias consideration (§3 G). |
-| 7 | Push model to GCP Artifact Registry / Model Registry | `register_model` + `transition_model_version_stage("Production")` (MLflow Lab2); versioned model + version file in GCS, image to Artifact Registry (Github_Labs/Lab4, `ci_cd_pipeline.yml`) | 🟡 Local MLflow registry: `skinsort-triage` v2 Production, v1 `previous` (gate + rollback). Code for GCS push (`registry push`, version.txt) and Artifact Registry push (CI) is written and tested with fakes; **not run** — waiting for the team's OK. |
+| 7 | Push model to GCP Artifact Registry / Model Registry | `register_model` + `transition_model_version_stage("Production")` (MLflow Lab2); versioned model + version file in GCS, image to Artifact Registry (Github_Labs/Lab4, `ci_cd_pipeline.yml`) | ✅ Local MLflow registry: `skinsort-triage` v3 Production, v2 `previous` (gate + rollback). GCS push (`registry push`, version.txt) and Artifact Registry push run in every CD run since 2026-11-15 (report §8). |
 | 8 | Hyperparameter tuning, document search space | Hyperopt TPE, nested MLflow runs (MLflow Lab2) | ✅ `tune.py`; re-run on the final backbone (`outputs/tuning_b3/`), tuned head tied out-of-fold → params.yaml settings kept (report §6). |
 | 9 | Tracking + comparison plots and why the final model won | MLflow; Session 8 "compare experiments, consider latency, cost, fairness" | ✅ `outputs/selection/backbone_comparison.png` (AUC + size/CPU speed), `phone_comparison.png`, `model_selection.md`. |
 | 10 | Sensitivity analysis: SHAP / LIME + hyperparameters | Slides (Session 12) | ✅ SHAP + hyperparameter sensitivity; plus robustness and threshold analysis (`analysis.py`, Session 12). |
-| 11 | CI/CD: train, validate, bias, registry, notify, rollback | root `ci_cd_pipeline.yml`, Github_Labs Lab2/Lab4 | 🟡 `model-pipeline-ci.yml` (lint + tests, passes on PR #4) and `model-pipeline-cd.yml` (GCP pipeline after CI passes on main; not run yet, needs secrets). |
+| 11 | CI/CD: train, validate, bias, registry, notify, rollback | root `ci_cd_pipeline.yml`, Github_Labs Lab2/Lab4 | ✅ `model-pipeline-ci.yml` (lint + tests) and `model-pipeline-cd.yml` (GCP pipeline after CI passes on main), live since 2026-11-15; Cloud Run deploy and daily `model-monitoring.yml` added later (report §9). |
 | 12 | Model development code in Docker | Multi-stage Dockerfile + compose (Docker_Labs/Lab2) | ✅ `docker/Dockerfile` (trainer → serving), `docker/docker-compose.yml`; both images built locally, serving container answers `/triage` with the same scores as the evaluation. |
 
 Not covered by the course materials (we choose the tool ourselves): Fairlearn code, SHAP/LIME code, Slack/email from GitHub Actions, automated rollback.
@@ -219,12 +224,12 @@ Course pattern: every candidate is an MLflow run, ranked with `mlflow.search_run
 - **Robustness on pad_test** (photos degraded before scoring; fixed tau): clean AUC 0.707 / recall 0.743; blur 0.643 / 0.686; dark 0.716 / 0.771; bright 0.693 / 0.800; JPEG q15 0.657 / 0.886 but flags 74%; 4× lower resolution 0.738 / 0.800. Blur hurts ranking most; heavy compression makes the model flag almost everything. A photo-quality check in the intake app would help.
 - **Threshold trade-off** (`thresholds.png`): out-of-fold, recall 0.85 needs ~51% of photos flagged; recall 0.75 needs ~40%.
 
-**E. Automation (PDF §7, §8.1)** — written 2026-11-12, not pushed
+**E. Automation (PDF §7, §8.1)** — written 2026-11-12 (pushed and live since 2026-11-15)
 10. ✅ `docker/Dockerfile` (base → `trainer` runs `src.training.pipeline`; `serving` = FastAPI `src/serving/app.py` with the exported Production model) and `docker/docker-compose.yml` (trainer, then serving after it completes, like Docker_Labs/Lab2). Built locally; `/health` and `/triage` checked.
-11. 🟡 `.github/workflows/model-pipeline-ci.yml`: tests on every push/PR. `model-pipeline-cd.yml`, after CI passes on main: GCP auth → `dvc pull` → backbone from GCS → `src.training.pipeline --fail-if-rejected` → `registry compare-deployed` (worse than the deployed model = nothing pushed) → bias alert → GCS push → Artifact Registry image → Slack message (`src/notify.py`, same channels as the data pipeline alerts; optional email). Keyless GCP login (Workload Identity Federation, team's choice 2026-11-15): needs secrets `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`, `GCP_PROJECT_ID`, `SLACK_WEBHOOK_URL` after the owner's one-time setup (report §7). Done 2026-11-15: Artifact Registry repo `skinsort` (us-central1), the three backbones in `gs://skinsort-data-asdr/models/backbones/`, `mlflow.db` + `mlruns/` backup in `gs://skinsort-data-asdr/mlflow/`.
+11. 🟡 `.github/workflows/model-pipeline-ci.yml`: tests on every push/PR. `model-pipeline-cd.yml`, after CI passes on main: GCP auth → `dvc pull` → backbone from GCS → `src.training.pipeline --fail-if-rejected` → `registry compare-deployed` (worse than the deployed model = nothing pushed) → bias alert → GCS push → Artifact Registry image → Slack message (`src/notify.py`, same channels as the data pipeline alerts; optional email). Keyless GCP login (Workload Identity Federation, team's choice 2026-11-15): needs secrets `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`, `GCP_PROJECT_ID`, `SLACK_WEBHOOK_URL` after the owner's one-time setup (report §9). Done 2026-11-15: Artifact Registry repo `skinsort` (us-central1), the three backbones in `gs://skinsort-data-asdr/models/backbones/`, `mlflow.db` + `mlruns/` backup in `gs://skinsort-data-asdr/mlflow/`.
 
 **F. Wrap-up**
-12. ✅ README model pipeline section; versions pinned in `requirements-model.txt` (`mlflow==3.18.0`, Python 3.11). ⬜ Commit, push, PR, GCS / Artifact Registry upload — waiting for the team's OK.
+12. ✅ README model pipeline section; versions pinned in `requirements-model.txt` (`mlflow==3.18.0`, Python 3.11). ✅ Commit, push, PR, GCS / Artifact Registry upload: done 2026-11-15 (PR #4 and the first CD run).
 
 **I. Audit fixes, 2026-11-12 (after an independent review against the assignment)**
 - Serving now applies the data pipeline's preprocessing to raw uploads (`src/data/preprocess.py`; before, it only resized, unlike every training image).

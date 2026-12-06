@@ -172,6 +172,8 @@ def test_compare_deployed_blocks_worse_model(params, tmp_path):
     push_to_gcs(params, client=client, record=tmp_path / "gcs_push.json")
     d = compare_deployed(params, ev_new, client=client)
     assert not d["promote"] and d["deployed_version"] == 1
+    push_to_gcs(params, client=client, record=tmp_path / "gcs_push.json")      # GCS v2 of the same MLflow version 1
+    assert compare_deployed(params, ev_new, client=client)["deployed_version"] == 2   # the deployed GCS version
 
 
 def test_retag_image_moves_latest_to_the_version():

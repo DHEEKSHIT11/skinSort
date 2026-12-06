@@ -19,7 +19,7 @@
 #      test it (python -m src.serving.smoke: model loads and scores a photo, pages, sign-in rules),
 #      then move all traffic to it and smoke test the public address https://skinsortapp.web.app.
 #      If that last check fails, traffic goes back to the previous revision. Settings (env vars,
-#      service account) stay as configured on the service; the deploy only changes the image.
+#      service account) come from deploy/config.env and are applied on every deploy.
 #   7. Slack message on success and on failure (src/notify.py: same channels and rules as the data
 #      pipeline alerts, #pipeline-alerts; optional email copy with smtplib like the course Airflow lab)
 # Without the GCP_WORKLOAD_IDENTITY_PROVIDER secret the pipeline job is skipped with a notice.
@@ -42,6 +42,8 @@
 # Note: GitHub starts workflow_run workflows only from the default branch, so this runs once
 # the file is on main.
 name: model-pipeline-cd
+# the run's title says who started it by hand; model-monitoring counts only "(monitoring)" runs for its cooldown
+run-name: model-pipeline-cd${{ inputs.trigger && format(' ({0})', inputs.trigger) || '' }}
 
 on:
   workflow_run:
@@ -49,6 +51,12 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      trigger:
+        description: "Who started it: manual, monitoring (real drift or decay) or simulated (demo)"
+        type: choice
+        options: [manual, monitoring, simulated]
+        default: manual
 
 # one run at a time, so two quick merges cannot deploy over each other (a newer waiting run replaces an older one)
 concurrency:
@@ -216,7 +224,7 @@ jobs:
         if: failure()
         run: python -m src.notify --status failure --title "model pipeline"
 
-  # Deploy: waits for a reviewer to approve it (GitHub environment "production", required reviewer),
+  # Deploy (GitHub environment "production"; it waits for a reviewer only if approval is on: deploy/approval.sh),
   # then a new Cloud Run revision gets no traffic until it passes the smoke test.
   deploy:
     needs: pipeline
