@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- SkinSort aqua background, the website page colour (src/serving/web/skinsort.css) -->
+    <color name="skinsort_bg">#E8F4F6</color>
+</resources>

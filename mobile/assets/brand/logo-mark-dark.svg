@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 4 430 310" role="img" aria-label="SkinSort logo">
+  <title>SkinSort</title>
+  <defs>
+    <clipPath id="d-lower"><rect x="0" y="157" width="440" height="160"/></clipPath>
+    <mask id="d-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="440" height="320">
+      <rect width="440" height="320" fill="#fff"/>
+      <circle cx="31" cy="123" r="7.5" fill="#000"/>
+      <circle cx="91" cy="157" r="46.5" fill="#000"/>
+      <rect x="120" y="137.5" width="60" height="40.5" fill="#000"/>
+    </mask>
+  </defs>
+  <g fill="#EAF1FF" mask="url(#d-cut)">
+    <rect x="9" y="104" width="166" height="108" rx="12"/>
+    <path d="M56 106 61 92Q63 87 68.5 87H113.5Q119 87 121 92L126 106Z"/>
+    <circle cx="91" cy="157" r="69" clip-path="url(#d-lower)"/>
+  </g>
+  <circle cx="91" cy="157" r="35" fill="#EAF1FF"/>
+  <circle cx="91" cy="157" r="24.5" fill="#165974"/>
+  <path d="M72 157A19 19 0 0 1 91 138" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+  <g fill="none">
+    <path d="M174 129.5H203a14 14 0 0 0 14-14V66a14 14 0 0 1 14-14H273" stroke="#5AC9F4" stroke-width="12.5"/>
+    <path d="M137 157.5H273" stroke="#2A91A0" stroke-width="14"/>
+    <path d="M174 185H203a14 14 0 0 1 14 14V248a14 14 0 0 0 14 14H273" stroke="#2A7FA3" stroke-width="12.5"/>
+  </g>
+  <rect x="272" y="9.5" width="157" height="87" fill="#5AC9F4"/>
+  <rect x="272" y="113.5" width="157" height="88.5" fill="#2A8F9F"/>
+  <rect x="272" y="219.5" width="157" height="88.5" fill="#2A7FA3"/>
+</svg>
