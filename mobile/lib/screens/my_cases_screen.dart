@@ -34,6 +34,8 @@ class _MyCasesScreenState extends State<MyCasesScreen> with WidgetsBindingObserv
   bool _resending = false;
   bool _resent = false;
   final _photos = <String, Future<Uint8List?>>{};
+  final _consentBusy = <String>{};
+  final _consentFailed = <String>{};
   Timer? _poll;
   bool _started = false;
 
@@ -133,6 +135,32 @@ class _MyCasesScreenState extends State<MyCasesScreen> with WidgetsBindingObserv
           return null;
         }
       });
+
+  /// "Stop using it" / "Allow it". On success the card shows the server's answer; on an error
+  /// the old value stays and the card says so.
+  Future<void> _toggleConsent(PatientCase c) async {
+    final api = Services.of(context).api;
+    setState(() {
+      _consentBusy.add(c.caseId);
+      _consentFailed.remove(c.caseId);
+    });
+    try {
+      final updated = await api.setTrainingConsent(c.caseId, training: !c.consentTraining);
+      if (!mounted) return;
+      setState(() => _cases = [for (final x in _cases ?? const <PatientCase>[]) x.caseId == c.caseId ? updated : x]);
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      if (e.signedOut) {
+        Go.signInAgain(context);
+        return;
+      }
+      setState(() => _consentFailed.add(c.caseId));
+    } on Exception {
+      if (mounted) setState(() => _consentFailed.add(c.caseId));
+    } finally {
+      if (mounted) setState(() => _consentBusy.remove(c.caseId));
+    }
+  }
 
   Future<void> _resend() async {
     setState(() => _resending = true);
@@ -247,7 +275,7 @@ class _MyCasesScreenState extends State<MyCasesScreen> with WidgetsBindingObserv
               slivers: [
                 SliverAppBar(
                   pinned: true,
-                  backgroundColor: const Color(0xD9FFFFFF),
+                  backgroundColor: const Color(0xF7FFFFFF), // nearly opaque: the list scrolls under it
                   title: const Brand(size: 19),
                   actions: [
                     Padding(
@@ -335,6 +363,9 @@ class _MyCasesScreenState extends State<MyCasesScreen> with WidgetsBindingObserv
                               item: c,
                               photo: _photo(c),
                               onOpenPhoto: (bytes) => _openPhoto(c.caseId, bytes),
+                              onToggleConsent: () => _toggleConsent(c),
+                              consentBusy: _consentBusy.contains(c.caseId),
+                              consentError: _consentFailed.contains(c.caseId),
                             ),
                           ),
                         ),

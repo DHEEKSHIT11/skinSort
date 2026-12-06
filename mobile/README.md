@@ -16,8 +16,8 @@ with `http`, with no `firebase_auth` package and no native Firebase configuratio
 |---|---|---|
 | Welcome | `lib/screens/welcome_screen.dart` | Brand, "how it works" in three steps, create account / sign in, the "not a medical device" note |
 | Sign in / Create account | `lib/screens/sign_in_screen.dart` | Optional name, email, password (8+ characters, show / hide), forgot password. After Firebase: `GET /me`, then `POST /me {name}` to register (the server sends the verification email). A dermatologist account is signed out again and told to use the website |
-| My cases (home) | `lib/screens/my_cases_screen.dart` | Status badge, sent and reviewed times, reference (tap to copy), answers, photo thumbnail (tap to zoom). Pull to refresh, refresh every minute and when the app comes back, empty state, "confirm your email" banner with "Send it again", sign out |
-| Send a photo | `lib/screens/send_photo_screen.dart` | Take or choose a photo, `POST /photo-check` feedback ("send anyway" if it has problems), the six questions (itch and pain 0-10; grown, changed, bled, raised yes / no / not sure), optional sex and age, a review step, `POST /cases`, then the done screen with the reference |
+| My cases (home) | `lib/screens/my_cases_screen.dart` | Status badge, sent and reviewed times, reference (tap to copy), answers, photo thumbnail (tap to zoom), and whether the case may be used to improve SkinSort, with "Stop using it" / "Allow it" (`POST /me/cases/{id}/consent`). Pull to refresh, refresh every minute and when the app comes back, empty state, "confirm your email" banner with "Send it again", sign out |
+| Send a photo | `lib/screens/send_photo_screen.dart` | Take or choose a photo, `POST /photo-check` feedback ("send anyway" if it has problems), the six questions (itch and pain 0-10; grown, changed, bled, raised yes / no / not sure), optional sex and age, a review step with the optional, unticked "help improve SkinSort" box (sent as `consent_training=yes` only when ticked), `POST /cases`, then the done screen with the reference |
 
 Other code: `lib/auth/` (Firebase REST sign-in, session in shared_preferences, token refresh),
 `lib/api/` (the API client: Bearer token, one retry after a 401, multipart upload), `lib/theme.dart`
@@ -87,10 +87,12 @@ flutter test                 # unit and widget tests, no network
 - `test/auth_client_test.dart`: Firebase sign-in and sign-up requests, error messages, token refresh
   (also several at once), a refused refresh token signs out.
 - `test/api_client_test.dart`: Bearer header, 401 → renew → retry, second 401 → `SESSION_ENDED`,
-  the multipart fields of `POST /cases`, photo check, photos, the push endpoints.
+  the multipart fields of `POST /cases` (`consent_training` only when ticked), the consent toggle,
+  photo check, photos, the push endpoints.
 - `test/widgets_test.dart`: the questions form, the whole send flow (photo check, retake, review,
-  send, reference), age validation, "signed out, nothing was sent", and My cases never showing a
-  tier or a score even if the server sent one.
+  send, reference), age validation, "signed out, nothing was sent", the consent box (unticked,
+  kept after "Change something"), the case card's consent states and toggle (and its error), and
+  My cases never showing a tier or a score even if the server sent one.
 
 ### End-to-end test
 
@@ -111,7 +113,9 @@ flutter test integration_test/e2e_test.dart -d "iPhone 18 Pro" \
 
 It prints `E2E_SHOT:<name>` at each screen (a script can take `xcrun simctl io booted screenshot`
 then). With `--dart-define=E2E_REVIEW=true` it prints `E2E_DECIDE:<case id>` and waits for a
-dermatologist decision (`POST /cases/<id>/decision` as the doctor) to show as "Reviewed".
+dermatologist decision (`POST /cases/<id>/decision` as the doctor) to show as "Reviewed". With
+`--dart-define=E2E_CONSENT=true` it ticks the training consent, checks the card says so, taps
+"Stop using it" and prints `E2E_CONSENT_OFF:<case id>` (needs a server with the consent endpoint).
 
 To delete a test account: sign in with `accounts:signInWithPassword`, then
 `POST https://identitytoolkit.googleapis.com/v1/accounts:delete?key=<key>` with `{"idToken": "..."}`.

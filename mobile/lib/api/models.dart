@@ -43,6 +43,7 @@ class PatientCase {
     required this.reviewedAt,
     required this.answers,
     required this.photoUrl,
+    this.consentTraining = false,
   });
 
   final String caseId;
@@ -53,6 +54,10 @@ class PatientCase {
   final DateTime? reviewedAt;
   final Map<String, String> answers;
   final String photoUrl;
+
+  /// The patient allows this case (photo and answers, without name or e-mail) to be used to
+  /// train the model once it has been reviewed. Off unless they opted in; changeable at any time.
+  final bool consentTraining;
 
   factory PatientCase.fromJson(Map<String, dynamic> json) {
     final caseId = json['case_id'] as String;
@@ -70,6 +75,7 @@ class PatientCase {
       reviewedAt: json['reviewed_at'] == null ? null : DateTime.tryParse(json['reviewed_at'] as String)?.toLocal(),
       answers: answers,
       photoUrl: (json['photo_url'] ?? '/me/cases/$caseId/photo') as String,
+      consentTraining: json['consent_training'] == true,
     );
   }
 }
@@ -98,6 +104,7 @@ class CaseDraft {
     required this.answers,
     this.sex = '',
     this.age = '',
+    this.consentTraining = false,
   });
 
   final Uint8List photo;
@@ -108,12 +115,17 @@ class CaseDraft {
   final String sex;
   final String age;
 
+  /// The optional "help improve SkinSort" box on the review step. Unticked by default.
+  final bool consentTraining;
+
   static const answerFields = ['q_itch', 'q_grew', 'q_hurt', 'q_changed', 'q_bleed', 'q_elevation'];
 
-  /// The multipart form fields, as the website sends them.
+  /// The multipart form fields, as the website sends them. `consent_training=yes` only when the
+  /// patient ticked the box; otherwise the field is left out (the server reads that as no).
   Map<String, String> get fields => {
         for (final name in answerFields) name: answers[name] ?? '',
         'sex': sex,
         'age': age.trim(),
+        if (consentTraining) 'consent_training': 'yes',
       };
 }

@@ -46,6 +46,10 @@ class _SendPhotoScreenState extends State<SendPhotoScreen> {
   final _age = TextEditingController();
   String? _formError;
 
+  /// "Help improve SkinSort": opt-in, unticked by default, kept when the patient goes back to
+  /// change an answer.
+  bool _consent = false;
+
   bool _sending = false;
   bool _sendSlow = false;
   String? _sendError;
@@ -203,6 +207,7 @@ class _SendPhotoScreenState extends State<SendPhotoScreen> {
         answers: Map.of(_answers),
         sex: _sex,
         age: _age.text.trim(),
+        consentTraining: _consent,
       ));
       unawaited(HapticFeedback.mediumImpact());
       if (!mounted) return;
@@ -262,6 +267,7 @@ class _SendPhotoScreenState extends State<SendPhotoScreen> {
       _answers.updateAll((_, _) => '');
       _sex = '';
       _age.clear();
+      _consent = false; // a new case starts unticked
       _formError = null;
       _sendError = null;
       _caseId = null;
@@ -706,6 +712,11 @@ class _SendPhotoScreenState extends State<SendPhotoScreen> {
           ]),
         ),
         const SizedBox(height: 14),
+        _ConsentBox(
+          value: _consent,
+          onChanged: _sending ? null : (v) => setState(() => _consent = v),
+        ),
+        const SizedBox(height: 14),
         const SafetyNote(),
       ],
     );
@@ -755,6 +766,62 @@ class _SendPhotoScreenState extends State<SendPhotoScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The optional consent to use the case for training, in a soft teal panel (the website's
+/// `.consent`). Tapping anywhere on it toggles the box.
+class _ConsentBox extends StatelessWidget {
+  const _ConsentBox({required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  static const title = 'Optional: help improve SkinSort.';
+  static const text = 'Allow this photo and my answers, without my name or e-mail, to be used to train the '
+      'model after a dermatologist has reviewed my case. My case is reviewed the same way either way, '
+      'and I can change this at any time in My cases.';
+
+  @override
+  Widget build(BuildContext context) {
+    final toggle = onChanged == null ? null : () => onChanged!(!value);
+    return Semantics(
+      checked: value,
+      label: '$title $text',
+      excludeSemantics: true,
+      onTap: toggle,
+      child: Material(
+        color: SkinColors.accentSoft,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: SkinColors.primary.withValues(alpha: 0.25)),
+        ),
+        child: InkWell(
+          key: const Key('consent-training'),
+          borderRadius: BorderRadius.circular(16),
+          onTap: toggle,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(6, 8, 14, 12),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Checkbox(value: value, onChanged: onChanged == null ? null : (v) => onChanged!(v ?? false)),
+              const SizedBox(width: 2),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text.rich(
+                    const TextSpan(children: [
+                      TextSpan(text: '$title ', style: TextStyle(fontWeight: FontWeight.w800)),
+                      TextSpan(text: text),
+                    ]),
+                    style: const TextStyle(fontSize: 14.5, height: 1.45, color: SkinColors.ink),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }

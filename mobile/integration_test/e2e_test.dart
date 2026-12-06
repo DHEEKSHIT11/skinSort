@@ -8,6 +8,8 @@
 // The test prints `E2E_SHOT:<name>` when a screen is ready, and waits a moment, so a script on the
 // computer can take a screenshot (xcrun simctl io booted screenshot). With E2E_REVIEW=true it also
 // prints `E2E_DECIDE:<case id>` and waits for a dermatologist decision to show as "Reviewed".
+// With E2E_CONSENT=true it ticks the training consent, then taps "Stop using it" in My cases and
+// prints `E2E_CONSENT_OFF:<case id>`.
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -28,6 +30,10 @@ const name = String.fromEnvironment('E2E_NAME', defaultValue: 'Flutter Test');
 const photoPath = String.fromEnvironment('E2E_PHOTO');
 const blurryPath = String.fromEnvironment('E2E_PHOTO_BLURRY');
 const review = bool.fromEnvironment('E2E_REVIEW');
+
+/// Also tick "help improve SkinSort" on the review step, then withdraw it in My cases
+/// (needs a server with POST /me/cases/{id}/consent).
+const consent = bool.fromEnvironment('E2E_CONSENT');
 
 /// Hands the form photos from files, in turn (the last one again once they run out).
 class FilePhotoPicker implements PhotoPicker {
@@ -151,6 +157,10 @@ void main() {
     expect(find.text('6 out of 10'), findsOneWidget);
     expect(find.text('45 years'), findsOneWidget);
     await shot(tester, '09-review');
+    if (consent) {
+      await tap(tester, key('consent-training'));
+      await shot(tester, '09b-review-consent-ticked');
+    }
     await tap(tester, key('send'));
     await waitFor(tester, find.byKey(const Key('reference')), seconds: 150);
     final caseId = tester.widget<Text>(find.byKey(const Key('reference'))).data!;
@@ -168,6 +178,22 @@ void main() {
     }
     await wait(tester, 1500); // the photo loads
     await shot(tester, '11-my-cases-waiting');
+
+    if (consent) {
+      const onText = 'You allow this case to be used to improve SkinSort (without your name or e-mail).';
+      const offText = 'This case is not used to improve SkinSort.';
+      final text = key('consent-text-$caseId');
+      expect(tester.widget<Text>(text).data, onText);
+      await tester.ensureVisible(text);
+      await wait(tester, 300);
+      await shot(tester, '11b-card-consent-on');
+      await tap(tester, key('consent-toggle-$caseId'));
+      await waitFor(tester, find.text(offText));
+      expect(find.text('Allow it'), findsOneWidget);
+      await shot(tester, '11c-card-consent-off');
+      // ignore: avoid_print
+      print('E2E_CONSENT_OFF:$caseId');
+    }
 
     if (review) {
       // the host checks the doctor's queue and records a decision, then the patient refreshes

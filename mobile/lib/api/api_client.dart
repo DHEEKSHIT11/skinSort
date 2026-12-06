@@ -103,6 +103,15 @@ class ApiClient {
     return _json(response)['case_id'] as String;
   }
 
+  /// Gives or withdraws consent to use one of the patient's cases for training. Returns the
+  /// updated case. 404 for a case that is not theirs.
+  Future<PatientCase> setTrainingConsent(String caseId, {required bool training}) async {
+    final response = await _authed(() => http.Request('POST', url('/me/cases/${Uri.encodeComponent(caseId)}/consent'))
+      ..headers['Content-Type'] = 'application/json'
+      ..body = jsonEncode({'training': training}));
+    return PatientCase.fromJson(_json(response));
+  }
+
   /// Push notifications, for later (see README.md): register this phone's FCM token.
   Future<void> registerDevice(String token, {required String platform}) async {
     final response = await _authed(() => http.Request('POST', url('/me/devices'))
