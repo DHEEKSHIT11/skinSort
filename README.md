@@ -163,27 +163,30 @@ Bias (out-of-fold phone photos, Fairlearn slicing by sex, age group, body site, 
 
 ```
 skinsort/
-├── .github/workflows/   # CI: lint, tests, data checks, image builds
-├── configs/             # model settings, urgency table, queue parameters
-├── data/
-│   ├── ingest/          # per-dataset download scripts
-│   ├── raw.dvc
-│   └── processed.dvc
+├── .github/workflows/   # CI (model tests, data pipeline tests), CD (train → deploy), daily model monitoring
+├── .dvc/                # DVC config: the data remote in GCS (used by Data-Pipeline/)
+├── Data-Pipeline/       # data pipeline: ingestion, preprocessing, DVC stages, Airflow DAG, tests
+├── configs/             # queue ranking, photo check, monitoring thresholds and drift reference
+├── deploy/              # one-time cloud setup, deploy, monitoring setup, approval switch
+├── docker/              # Dockerfile: trainer and serving images
+├── docs/                # API, deployment guide, pipeline report and evidence, figures
+├── hosting/             # Firebase Hosting: skinsortapp.web.app forwards to Cloud Run
+├── iteration1/          # first-iteration baselines and queue-ranking notes (kept for the report)
+├── mobile/              # Flutter patient app (iOS and Android)
+├── monitoring/          # Prometheus / Grafana (local) and Cloud Monitoring (cloud) definitions
 ├── src/
-│   ├── data/            # cleaning, merging, de-dup, splitting
-│   ├── models/          # image encoder + answers branch + fusion
-│   ├── training/        # training, evaluation, fairness checks, MLflow logging
-│   ├── queue/           # priority queue and override logging
-│   ├── intake/          # patient form, four questions, optional chat assistant
-│   └── serving/         # FastAPI triage + inference service
-├── app/                 # patient upload page + clinician dashboard
-├── monitoring/          # Prometheus / Grafana configs and alerts
-├── notebooks/           # EDA and experiments (not used in production)
+│   ├── data/            # photo preprocessing shared with the data pipeline
+│   ├── intake/          # photo quality check
+│   ├── models/          # image encoder, answers branch, fusion model
+│   ├── monitoring/      # drift, decay, retraining trigger, simulation
+│   ├── queue/           # ranking, case stores (SQLite / Firestore), queue views
+│   ├── serving/         # FastAPI app, web pages, sign-in, smoke test
+│   └── training/        # training, evaluation, bias, selection, registry
 ├── tests/               # unit and integration tests
-├── docker/              # Dockerfiles
-├── dvc.yaml             # data + training pipeline
-├── docker-compose.yml   # full local stack
-└── requirements.txt
+├── docker-compose.yml   # local stack: API, Prometheus, Grafana, trainer
+├── firebase.json        # Firestore rules, Hosting and emulator settings
+├── params.yaml          # training parameters
+└── requirements*.txt    # model, dev and monitoring dependencies
 ```
 
 ---
@@ -228,7 +231,7 @@ docker run --rm --shm-size=2g -v "$PWD:$PWD" -w "$PWD" skinsort-trainer src.trai
 On a GPU machine, build the trainer with CUDA PyTorch and run the backbone training there:
 `TORCH_INDEX=https://download.pytorch.org/whl/<cuda version> docker compose -f docker/docker-compose.yml --profile gpu run backbones`.
 
-The root `docker-compose.yml` runs the whole stack locally: the API with the exported model, Prometheus and Grafana (`docker compose up`, see [monitoring/README.md](monitoring/README.md)), plus the trainer (`--profile train`, `--profile gpu`). The root `dvc.yaml` is a placeholder; the data pipeline's DVC stages live in `Data-Pipeline/`.
+The root `docker-compose.yml` runs the whole stack locally: the API with the exported model, Prometheus and Grafana (`docker compose up`, see [monitoring/README.md](monitoring/README.md)), plus the trainer (`--profile train`, `--profile gpu`). The data pipeline's DVC stages live in `Data-Pipeline/dvc.yaml`.
 
 The API used by the web pages and the mobile app (Firebase sign-in, patient endpoints, push
 notifications, server settings) is described in [docs/api.md](docs/api.md).
