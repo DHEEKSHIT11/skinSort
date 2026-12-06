@@ -1,7 +1,8 @@
 # Health and metrics
 
-Two endpoints let a monitor (Prometheus, Grafana, the load balancer) watch the service
-without looking at any patient data. Neither returns a case id, photo, answer or score.
+Two endpoints let a monitor (Prometheus and Grafana locally, the Cloud Monitoring uptime check in
+the cloud) watch the service without looking at any patient data. Neither returns a case id,
+photo, answer or score.
 
 ## GET /health
 
@@ -27,16 +28,20 @@ Plain text in the Prometheus format. Counters only go up; gauges go up and down.
 | `skinsort_decisions_total` | counter | Decisions dermatologists have recorded. |
 | `skinsort_override_rate` | gauge | Share of decisions that changed the model's tier. Left out until the first decision. A rising rate means the model and the doctors disagree more: a sign it may need retraining. |
 
-All numbers are read from the queue database when `/metrics` is requested, so they are
+All numbers are read from the case store when `/metrics` is requested, so they are
 always current.
 
 ## Limits
 
-- The numbers come from the SQLite file. If the file is lost (for example a Cloud Run
-  instance restarts with an empty disk), the counters start again from zero.
+- The numbers are counted from the case store: Firestore in the cloud (kept across restarts and
+  deploys), a SQLite file locally (`QUEUE_DB`). If the local file is lost, for example with
+  `docker compose down -v`, the counters start again from zero.
 - The override rate is not a measure of accuracy: a doctor may change a tier for reasons
   other than a model error.
-- No alert thresholds are set here; they are chosen in the monitoring setup.
+- No alert thresholds are set here. The local Prometheus alerts are in
+  `monitoring/prometheus/alert_rules.yml` (`monitoring/README.md`). In the cloud nothing scrapes
+  `/metrics`: Cloud Monitoring uses Cloud Run's own request metrics, the uptime check on `/health` and the
+  numbers of the daily model check (`docs/deployment.md`, sections 6 and 7).
 
 ## Trying it
 

@@ -19,8 +19,8 @@ run, then:
        tau fitted on >= selection.min_tau_urgent_cases urgent photos (31 is too few: the
        recall at tau has a ~±0.15 95% interval)
     2. ranking: search_runs(order_by=["metrics.val_urgent_auc DESC"])
-    3. bias: if a candidate whose bias check passes is within selection.max_auc_drop_for_bias
-       of the best, it is chosen instead; otherwise the best is chosen with a bias warning
+    3. bias: among the candidates within selection.max_auc_drop_for_bias of the best AUC, the
+       one with the fewest failing bias slices wins (ties: higher AUC); a remaining failure is a warning
 Test metrics are logged for the report only; they never enter the selection.
 
     python -m src.training.select_model

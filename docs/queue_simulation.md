@@ -17,7 +17,10 @@ Tests: `tests/test_queue_simulate.py`.
 ## What is real and what is assumed
 
 Real: how often the model labels each true tier as routine / priority / urgent. These counts are the confusion matrix of
-the deployed phone model on the 339-photo phone test set (`docs/figures/validation/`, threshold 0.076).
+the phone model `fusion_oof_rw` on the 339-photo phone test set, from the development run with one global threshold
+(`docs/figures/validation/`, threshold 0.076). The deployed model also uses per-group thresholds for sex and age group
+(lowest for women) when the patient gives them; on this test set that catches 30 of the 35 urgent cases instead of 26 and labels
+60% of cases urgent instead of 49%. The simulation shows the one-threshold behaviour.
 
 Assumed (made up):
 - Arrival rate and doctor capacity.
@@ -61,8 +64,8 @@ First come, first served: urgent patients wait a mean of 1.7 days, median 1.6.
 
 ## What this shows
 
-- When the clinic keeps up with demand (B), the queue meets both project targets: the typical urgent patient is seen
-  2.3 to 2.4 times sooner, and nobody waits over 30 days. Stronger aging costs nothing there and shortens the longest
+- When the clinic keeps up with demand (B), the queue meets both project targets on the median: the median urgent
+  patient is seen 2.3 to 2.4 times sooner (the mean only 1.3 times, see below), and nobody waits over 30 days. Stronger aging costs nothing there and shortens the longest
   wait from 19.5 to 8.4 days.
 - When demand permanently exceeds capacity (A), no setting meets both targets. A queue reorders a line; it cannot add
   doctor time. Weak aging serves urgent-looking cases fast but leaves 43% of routine patients waiting over 30 days.

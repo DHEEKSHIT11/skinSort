@@ -2,8 +2,9 @@
 
 Follows the course MLflow lab pattern (log model -> register_model -> move to
 Production) with two additions the assignment asks for: a promotion gate (a new
-version only becomes Production if it passes the hard checks and is not worse than the
-current Production version on the same test set) and rollback.
+version only becomes Production if it passes the hard checks on validation metrics and its
+validation urgent AUC is at most registry.max_regression below the current Production version's)
+and rollback.
 
 The registered model is an MLflow pyfunc that serves the whole triage step:
 photo path + 6 patient answers in, calibrated P(routine / priority / urgent) and the
@@ -283,7 +284,8 @@ def compare_deployed(params: Dict[str, Any], candidate_dir: Path, client=None) -
     deployed = json.loads(blob.download_as_text()) if blob.exists() else None
     decision = gate(candidate, deployed["metrics"] if deployed and "metrics" in deployed else None,
                     params["registry"])
-    decision["deployed_version"] = deployed["version"] if deployed else None
+    # the GCS version (v<N>, what is deployed); "version" is the runner's fresh MLflow registry, always 1
+    decision["deployed_version"] = (deployed.get("gcs_version") or deployed.get("version")) if deployed else None
     return decision
 
 

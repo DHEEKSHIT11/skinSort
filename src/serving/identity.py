@@ -95,8 +95,8 @@ def user_from_token(request: Request, token: str) -> User:
 
 
 def optional_user(request: Request) -> Optional[User]:
-    """FastAPI dependency: the signed-in user, or None when there is no Authorization header
-    (the web form's anonymous cases). A header with a bad token is a 401, never "anonymous"."""
+    """FastAPI dependency: the signed-in user, or None when there is no Authorization header.
+    A header with a bad token is a 401, never "anonymous"."""
     token = bearer_token(request)
     return None if token is None else user_from_token(request, token)
 

@@ -1,5 +1,10 @@
 # Queue ranking baseline
 
+> **Superseded, kept for the report.** The live queue uses `src/queue/ranker.py` at the repository root:
+> score = tier base + weight × P(urgent) + aging per day, with the settings in `configs/queue.yaml`, tuned in the
+> [clinic simulation](../../docs/queue_simulation.md). The code on this page lives in `iteration1/` and runs from
+> that folder (`cd iteration1`); from the repository root, `src.queue.ranker` is the new module.
+
 This module is the first implementation of SkinSort's second-stage queue
 component. The image model supplies calibrated probabilities for `routine`,
 `priority`, and `urgent`. `QueueRanker` combines those probabilities with wait
