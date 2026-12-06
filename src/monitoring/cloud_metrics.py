@@ -8,16 +8,18 @@ from typing import Dict, Optional
 PREFIX = "custom.googleapis.com/skinsort/"
 
 
-def time_series(project: str, values: Dict[str, Optional[float]], now: datetime) -> Dict:
+def time_series(project: str, values: Dict[str, Optional[float]], now: datetime, prefix: str = PREFIX) -> Dict:
     end = now.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     return {"timeSeries": [
-        {"metric": {"type": PREFIX + name}, "resource": {"type": "global", "labels": {"project_id": project}},
+        {"metric": {"type": prefix + name}, "resource": {"type": "global", "labels": {"project_id": project}},
          "points": [{"interval": {"endTime": end}, "value": {"doubleValue": float(value)}}]}
         for name, value in sorted(values.items()) if value is not None]}
 
 
-def write(project: str, values: Dict[str, Optional[float]], now: Optional[datetime] = None, session=None) -> int:
-    body = time_series(project, values, now or datetime.now(timezone.utc))
+def write(project: str, values: Dict[str, Optional[float]], now: Optional[datetime] = None, session=None,
+          prefix: str = PREFIX) -> int:
+    """prefix: PREFIX for live numbers, src.monitoring.simulate.SIM_PREFIX for simulated ones."""
+    body = time_series(project, values, now or datetime.now(timezone.utc), prefix)
     if not body["timeSeries"]:
         return 0
     if session is None:

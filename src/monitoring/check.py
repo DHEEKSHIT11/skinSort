@@ -3,10 +3,11 @@
     python -m src.monitoring.check                        # local SQLite queue (QUEUE_DB)
     CASE_STORE=firestore FIREBASE_PROJECT_ID=skinsort-512623 \
         python -m src.monitoring.check --cloud-metrics    # the live queue, numbers to Cloud Monitoring
+    python -m src.monitoring.check --simulate drift       # demo: the same check on made-up drifted cases
 
 Reads only the cases' answers, age, sex, photo measurements and the review decisions: no photos, no
 names, no emails. Writes outputs/monitoring/report.json and report.md. In GitHub Actions it also sets
-the step outputs `status` (ok / warning / retrain / not-enough-data) and `reasons`, which
+the step outputs `status` (ok / warning / retrain / not-enough-data), `reasons` and `simulated`, which
 .github/workflows/model-monitoring.yml uses to start the training pipeline (model-pipeline-cd).
 Exit code 0 in every case: a needed retrain is a result, not an error.
 """
@@ -80,9 +81,19 @@ def metric_values(report: Dict[str, Any]) -> Dict[str, Optional[float]]:
             "retrain_needed": 1.0 if report["status"] == "retrain" else 0.0}
 
 
+def mark_simulated(report: Dict[str, Any], kind: str) -> Dict[str, Any]:
+    """Label a report made from simulated cases, so nobody mistakes it for the live queue."""
+    report["simulated"] = kind
+    report["reasons"] = [f"[simulated {kind}] {r}" for r in report["reasons"]]
+    report["warnings"] = [f"[simulated {kind}] {w}" for w in report["warnings"]]
+    return report
+
+
 def render_markdown(report: Dict[str, Any]) -> str:
     drift, decay = report["drift"], report["decay"]
-    lines = [f"## Model monitoring: **{report['status']}**",
+    sim = report.get("simulated")
+    lines = [f"## Model monitoring: **{report['status']}**" + (f" (SIMULATED {sim}: made-up cases, no patient data)"
+                                                               if sim else ""),
              f"Window: last {report['window_days']} days · {drift['cases']} cases · {decay['decisions']} decisions", ""]
     for title, items in (("Retrain because", report["reasons"]), ("Warnings", report["warnings"])):
         if items:
@@ -104,6 +115,7 @@ def github_outputs(report: Dict[str, Any]) -> None:
     if out:
         with open(out, "a") as f:
             f.write(f"status={report['status']}\n")
+            f.write(f"simulated={report.get('simulated') or 'none'}\n")
             f.write(f"reasons={'; '.join(report['reasons'] or report['warnings'])}\n")
     if summary:
         with open(summary, "a") as f:
@@ -115,18 +127,29 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--days", type=int, help="window in days (default: configs/monitoring.yaml)")
     parser.add_argument("--out", type=Path, default=Path("outputs/monitoring"))
     parser.add_argument("--cloud-metrics", action="store_true", help="also write the numbers to Cloud Monitoring")
+    parser.add_argument("--simulate", choices=["drift", "decay", "both"],
+                        help="demo: check made-up cases instead of the live queue (src/monitoring/simulate.py)")
     args = parser.parse_args(argv)
     cfg = yaml.safe_load(CONFIG.read_text())
     profile = json.loads(REFERENCE.read_text())
-    report = evaluate(open_store(), profile, cfg, datetime.now(timezone.utc), args.days)
+    now = datetime.now(timezone.utc)
+    if args.simulate:
+        from src.monitoring.simulate import simulated_store
+        report = mark_simulated(evaluate(simulated_store(profile, args.simulate, now), profile, cfg, now, args.days),
+                                args.simulate)
+    else:
+        report = evaluate(open_store(), profile, cfg, now, args.days)
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "report.json").write_text(json.dumps(report, indent=1) + "\n")
     (args.out / "report.md").write_text(render_markdown(report))
     print(render_markdown(report))
     if args.cloud_metrics:
         from src.monitoring import cloud_metrics
+        from src.monitoring.simulate import SIM_PREFIX
         project = os.environ.get("FIREBASE_PROJECT_ID") or os.environ.get("GOOGLE_CLOUD_PROJECT")
-        print(f"cloud monitoring: wrote {cloud_metrics.write(project, metric_values(report))} metrics to {project}")
+        prefix = SIM_PREFIX if args.simulate else cloud_metrics.PREFIX
+        count = cloud_metrics.write(project, metric_values(report), now, prefix=prefix)
+        print(f"cloud monitoring: wrote {count} metrics to {project} ({prefix}*)")
     github_outputs(report)
     return 0
 

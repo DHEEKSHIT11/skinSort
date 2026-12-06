@@ -12,7 +12,7 @@
      "title": "SkinSort",
      "text": {
       "format": "MARKDOWN",
-      "content": "**Service** (top): Cloud Run `__SERVICE__` behind https://skinsortapp.web.app. **Model** (bottom): the daily check (`.github/workflows/model-monitoring.yml`) writes drift and decay numbers; `retrain_needed = 1` means it started retraining. Thresholds: `configs/monitoring.yaml`."
+      "content": "**Service** (top): Cloud Run `__SERVICE__` behind https://skinsortapp.web.app. **Model** (bottom): the daily check (`.github/workflows/model-monitoring.yml`) writes drift and decay numbers; `retrain_needed = 1` means it started retraining. Thresholds: `configs/monitoring.yaml`. Lines marked **(simulated)** come from demo runs on made-up cases (`simulate` input of model-monitoring, `python -m src.monitoring.simulate`); they never trigger the live alerts."
      }
     }
    },
@@ -283,6 +283,34 @@
         "plotType": "LINE",
         "legendTemplate": "drifted inputs",
         "targetAxis": "Y1"
+       },
+       {
+        "timeSeriesQuery": {
+         "timeSeriesFilter": {
+          "filter": "metric.type=\"custom.googleapis.com/skinsort/simulated/max_input_psi\" AND resource.type=\"global\"",
+          "aggregation": {
+           "alignmentPeriod": "3600s",
+           "perSeriesAligner": "ALIGN_MAX"
+          }
+         }
+        },
+        "plotType": "LINE",
+        "legendTemplate": "max PSI (simulated)",
+        "targetAxis": "Y1"
+       },
+       {
+        "timeSeriesQuery": {
+         "timeSeriesFilter": {
+          "filter": "metric.type=\"custom.googleapis.com/skinsort/simulated/drifted_inputs\" AND resource.type=\"global\"",
+          "aggregation": {
+           "alignmentPeriod": "3600s",
+           "perSeriesAligner": "ALIGN_MAX"
+          }
+         }
+        },
+        "plotType": "LINE",
+        "legendTemplate": "drifted inputs (simulated)",
+        "targetAxis": "Y1"
        }
       ],
       "timeshiftDuration": "0s",
@@ -349,6 +377,48 @@
         "plotType": "LINE",
         "legendTemplate": "override rate",
         "targetAxis": "Y1"
+       },
+       {
+        "timeSeriesQuery": {
+         "timeSeriesFilter": {
+          "filter": "metric.type=\"custom.googleapis.com/skinsort/simulated/urgent_recall\" AND resource.type=\"global\"",
+          "aggregation": {
+           "alignmentPeriod": "3600s",
+           "perSeriesAligner": "ALIGN_MAX"
+          }
+         }
+        },
+        "plotType": "LINE",
+        "legendTemplate": "urgent recall (simulated)",
+        "targetAxis": "Y1"
+       },
+       {
+        "timeSeriesQuery": {
+         "timeSeriesFilter": {
+          "filter": "metric.type=\"custom.googleapis.com/skinsort/simulated/urgent_precision\" AND resource.type=\"global\"",
+          "aggregation": {
+           "alignmentPeriod": "3600s",
+           "perSeriesAligner": "ALIGN_MAX"
+          }
+         }
+        },
+        "plotType": "LINE",
+        "legendTemplate": "urgent precision (simulated)",
+        "targetAxis": "Y1"
+       },
+       {
+        "timeSeriesQuery": {
+         "timeSeriesFilter": {
+          "filter": "metric.type=\"custom.googleapis.com/skinsort/simulated/override_rate\" AND resource.type=\"global\"",
+          "aggregation": {
+           "alignmentPeriod": "3600s",
+           "perSeriesAligner": "ALIGN_MAX"
+          }
+         }
+        },
+        "plotType": "LINE",
+        "legendTemplate": "override rate (simulated)",
+        "targetAxis": "Y1"
        }
       ],
       "timeshiftDuration": "0s",
@@ -386,6 +456,20 @@
         },
         "plotType": "LINE",
         "legendTemplate": "shift",
+        "targetAxis": "Y1"
+       },
+       {
+        "timeSeriesQuery": {
+         "timeSeriesFilter": {
+          "filter": "metric.type=\"custom.googleapis.com/skinsort/simulated/urgent_share_shift\" AND resource.type=\"global\"",
+          "aggregation": {
+           "alignmentPeriod": "3600s",
+           "perSeriesAligner": "ALIGN_MAX"
+          }
+         }
+        },
+        "plotType": "LINE",
+        "legendTemplate": "shift (simulated)",
         "targetAxis": "Y1"
        }
       ],
@@ -439,6 +523,34 @@
         "plotType": "LINE",
         "legendTemplate": "decisions",
         "targetAxis": "Y1"
+       },
+       {
+        "timeSeriesQuery": {
+         "timeSeriesFilter": {
+          "filter": "metric.type=\"custom.googleapis.com/skinsort/simulated/cases_in_window\" AND resource.type=\"global\"",
+          "aggregation": {
+           "alignmentPeriod": "3600s",
+           "perSeriesAligner": "ALIGN_MAX"
+          }
+         }
+        },
+        "plotType": "LINE",
+        "legendTemplate": "cases (simulated)",
+        "targetAxis": "Y1"
+       },
+       {
+        "timeSeriesQuery": {
+         "timeSeriesFilter": {
+          "filter": "metric.type=\"custom.googleapis.com/skinsort/simulated/decisions_in_window\" AND resource.type=\"global\"",
+          "aggregation": {
+           "alignmentPeriod": "3600s",
+           "perSeriesAligner": "ALIGN_MAX"
+          }
+         }
+        },
+        "plotType": "LINE",
+        "legendTemplate": "decisions (simulated)",
+        "targetAxis": "Y1"
        }
       ],
       "timeshiftDuration": "0s",
@@ -470,6 +582,20 @@
         },
         "plotType": "LINE",
         "legendTemplate": "retrain needed",
+        "targetAxis": "Y1"
+       },
+       {
+        "timeSeriesQuery": {
+         "timeSeriesFilter": {
+          "filter": "metric.type=\"custom.googleapis.com/skinsort/simulated/retrain_needed\" AND resource.type=\"global\"",
+          "aggregation": {
+           "alignmentPeriod": "3600s",
+           "perSeriesAligner": "ALIGN_MAX"
+          }
+         }
+        },
+        "plotType": "LINE",
+        "legendTemplate": "retrain needed (simulated)",
         "targetAxis": "Y1"
        }
       ],
