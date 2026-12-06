@@ -271,7 +271,7 @@ flowchart TD
 6. Deploy (job `deploy`, GitHub environment `production`, `deploy/deploy.sh`): the image goes to Cloud Run (service `skinsort`, us-central1) as a new revision with no traffic; `python -m src.serving.smoke` checks it (the model loads and scores a photo, every page loads, sign-in rules hold); traffic moves to it; the public address https://skinsortapp.web.app is checked again, and traffic goes back to the previous revision if that fails. Slack reports the result either way. A human approval before this step can be switched on or off with `deploy/approval.sh`.
 7. Monitoring and retraining (`.github/workflows/model-monitoring.yml`, daily): data drift (PSI of photo measurements, age, sex and answers vs the training photos), prediction drift and model decay (urgent recall from the dermatologists' decisions), thresholds in `configs/monitoring.yaml`. When one is crossed: Slack "retraining triggered" and `model-pipeline-cd` starts (it deploys only if the new model is at least as good). The service itself is watched by Cloud Monitoring (uptime check, alert policies, dashboard: `monitoring/cloud/`).
 
-**Setting it up from scratch, verifying it, rollback and the video walkthrough: [docs/deployment.md](docs/deployment.md).** One command creates the cloud side: `deploy/setup_gcp.sh`.
+**Setting it up from scratch, verifying it, rollback, privacy and compliance, and the video walkthrough: [docs/deployment.md](docs/deployment.md).** One command creates the cloud side: `deploy/setup_gcp.sh`.
 
 Live since 2026-11-15: three green CD runs on `main` deployed v1–v3 ([evidence](docs/model_pipeline_evidence.md)). Image backbones need a GPU and are trained on the GCP VM, not in GitHub Actions; the CD downloads them from `gs://skinsort-data-asdr/models/backbones/`. With `main` protected and the deploy waiting for approval, nothing reaches the live site without passing CI and a human sign-off. The site: https://skinsortapp.web.app (Firebase Hosting in front of Cloud Run).
 
@@ -337,7 +337,7 @@ The optional LLM intake assistant is built only if the core system finishes earl
 - All data is public and de-identified by the original publishers; no real patient data is collected.
 - Demo "patients" use public images with made-up or PAD-UFES-20 answers.
 - HAM10000 and parts of ISIC are non-commercial; this project is strictly academic.
-- A real deployment would require encryption, access control, audit logging, and a HIPAA BAA with the cloud provider, and would likely need FDA review as clinical decision support.
+- A real deployment would require encryption, access control, audit logging, and a HIPAA BAA with the cloud provider, and would likely need FDA review as clinical decision support. What is in place today (encryption, access control, opt-in consent for training) and what is still missing: [docs/deployment.md, section 10](docs/deployment.md#10-privacy-and-compliance).
 
 ---
 

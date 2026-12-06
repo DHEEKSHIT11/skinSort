@@ -260,7 +260,89 @@ gcloud run services update skinsort --region us-central1 --min-instances 1   # t
 To remove everything, delete the Cloud Run service, the Hosting site, the buckets and the
 Artifact Registry repositories, or simply the whole project.
 
-## 10. Troubleshooting
+## 10. Privacy and compliance
+
+SkinSort is a student project, built on public research datasets and test accounts. It is not a
+medical device. This section describes what protects patient data today and what a real clinic
+would still need. It is not legal advice; a real deployment needs a privacy and legal review.
+
+**Does HIPAA apply?** Not today. HIPAA covers clinics, hospitals and insurers ("covered entities")
+and the companies that handle patient data for them ("business associates"). If a clinic used
+SkinSort, the team would become a business associate, and HIPAA would apply in full. Storing
+patient data, even at large scale, is allowed under HIPAA. What it regulates is who may hold the
+data, how it is protected and what it may be used for.
+
+**Protected data here:**
+- the skin photos;
+- the answers, age and sex;
+- the account e-mail and name;
+- the dates cases were sent.
+
+These sit in Firestore and in the private photo bucket.
+
+**In place today**
+
+| Safeguard | How |
+|---|---|
+| Encryption | HTTPS everywhere; Google encrypts Firestore and Cloud Storage at rest |
+| Access control | Private, non-public photo bucket; Firestore rules deny all direct access; only the server's service account reads and writes data, with the narrowest roles (`deploy/setup_gcp.sh` step 6) |
+| No keys to leak | No service-account key files; GitHub signs in through Workload Identity Federation |
+| Least exposure | A patient sees only their own cases and never a tier or score. Only doctor accounts see the queue. Push notifications carry generic text only |
+| Monitoring without photos | The daily check reads answers, age, sex, photo measurements and decisions; no photos, names or e-mails |
+| Consent for training | An opt-in box per case, unticked by default and separate from care; it can be changed at any time (below) |
+
+**Consent for training.**
+- When sending a photo, the patient can tick "Optional: help improve SkinSort". This allows that
+  case's photo and answers, without name or e-mail, to be used to train the model after review.
+- The case is reviewed the same way either way.
+- The choice is stored per case (`consent_training`). The patient can change it at any time in
+  My cases, on the website or in the app (`POST /me/cases/{id}/consent`).
+- Any later training export must use only cases whose current value is "yes". A model already
+  trained keeps what it learned, and a real privacy notice must say so.
+- For HIPAA, this would become a formal *authorization*: the data, the purpose, who uses it, an
+  expiry date, the right to revoke, and an electronic signature.
+
+**Still needed before real patients**
+1. **Business associate agreement (BAA).** Google offers a BAA covering many Cloud services,
+   including Cloud Run, Firestore and Cloud Storage. Each service in use needs checking, such as
+   Firebase Hosting and push notifications.
+2. **Move jobs into covered infrastructure.** GitHub is not covered. Training already runs on
+   GitHub Actions runners. The daily monitoring check reads answers, age, sex and dates, and under
+   HIPAA's de-identification rules dates are identifiers. Both jobs must move into Google Cloud,
+   for example as Cloud Run jobs or Vertex AI pipelines.
+3. **Audit logs.** Turn on Cloud Audit Logs for data access, and log in the app which doctor
+   opened which case.
+4. **Retention and deletion.** Decide how long cases and photos are kept, delete them after that,
+   and let patients delete their account.
+5. **Breach response.** A breach affecting 500 or more people must be reported to the US
+   Department of Health and Human Services and to the media. That needs a written plan, a risk
+   analysis, policies and staff training.
+6. **Other laws.** Health apps outside HIPAA can fall under the US FTC Health Breach Notification
+   Rule and state laws such as Washington's My Health My Data Act. For EU users, GDPR requires
+   explicit consent for health data, a data protection impact assessment and contracts with every
+   processor.
+
+**Feedback loop: designed, not yet built.** The dermatologists' decisions are stored next to the
+model's tiers, today only to measure decay (section 7). The planned loop:
+1. Export the reviewed cases whose patients said "yes": the photo, preprocessed like the training
+   photos; the answers; and the doctor's tier as the label. Patients are replaced by an anonymous
+   hash.
+2. Save the export as a versioned snapshot, and record it in the model's metadata.
+3. Add it to the pool the phone model trains on. `pad_test` stays the fixed benchmark, and the
+   "deploy only if at least as good" gate still decides.
+
+It is not built yet, for three reasons:
+- **Too little data.** Production has only a handful of reviewed cases, against 1,946 training
+  photos, so it would not change the model.
+- **The image model would not learn from it.** The pipeline retrains only the fusion head; the
+  image backbone is trained separately on a GPU.
+- **The labels are biased.** Doctors review cases the model has already sorted, so the labels
+  inherit its bias.
+
+It becomes worthwhile after a few hundred consented reviews, and it must run inside BAA-covered
+infrastructure (point 2 above).
+
+## 11. Troubleshooting
 
 | Symptom | Fix |
 |---|---|

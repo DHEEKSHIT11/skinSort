@@ -26,6 +26,10 @@
   a { color: var(--blue-text); text-underline-offset: 3px; }
   :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
   [hidden] { display: none !important; }
+  /* opt-in to training on the review step: unticked by default */
+  .consent { display: flex; gap: 12px; align-items: flex-start; margin: 20px 0 0; padding: 14px 16px; cursor: pointer;
+             border: 1px solid var(--line-strong); border-radius: 16px; background: var(--soft); font-size: 15px; line-height: 1.45; }
+  .consent input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--blue); cursor: pointer; }
 
   /* Moving background: soft light drifting over aqua */
   .ambient { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
@@ -334,6 +338,13 @@ if ((window.SKINSORT_AUTH || {}).firebase && !window.localStorage.getItem("skins
     <h2 id="confirm-title">Check your answers</h2>
     <img class="confirm-photo" id="confirm-photo" alt="The photo you are sending">
     <dl class="summary" id="summary"></dl>
+    <!-- opt-in, unticked by default; sent with the form (form="form"); changeable later in My cases -->
+    <label class="consent" for="consent-training">
+      <input type="checkbox" id="consent-training" name="consent_training" value="yes" form="form">
+      <span><b>Optional: help improve SkinSort.</b> Allow this photo and my answers, without my name or
+      e-mail, to be used to train the model after a dermatologist has reviewed my case. My case is
+      reviewed the same way either way, and I can change this at any time in My cases.</span>
+    </label>
     <div class="actions">
       <button class="btn btn-primary" type="button" id="send">Send to a dermatologist</button>
       <button class="btn" type="button" id="edit">Change something</button>

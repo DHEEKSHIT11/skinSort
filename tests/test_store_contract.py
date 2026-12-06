@@ -50,7 +50,8 @@ def test_a_case_round_trips(store):
     found = store.get_case("c1")
     assert found == {"case_id": "c1", "tier": "urgent", "p_urgent": 0.42, "submitted_at": NOW.isoformat(),
                      "scored_by": "model", "status": "open", "details": {"q_itch": "7", "sex": "female"},
-                     "photo_file": "c1.jpg", "patient_id": "pat-1", "decided_at": None, "photo_stats": {}}
+                     "photo_file": "c1.jpg", "patient_id": "pat-1", "decided_at": None, "photo_stats": {},
+                     "consent_training": False}
     assert store.get_case("nope") is None
     with pytest.raises(ValueError):
         add(store, "c1")
@@ -61,6 +62,14 @@ def test_photo_stats_are_kept_for_drift_monitoring(store):
     add(store, "c1", stats=stats)
     assert store.get_case("c1")["photo_stats"] == stats
     assert store.open_case_records()[0]["photo_stats"] == stats
+
+
+def test_training_consent_is_stored_and_can_change(store):
+    store.add_case(Case("c1", "routine", 0.1, NOW), "model", {}, "c1.jpg", consent_training=True)
+    add(store, "c2")
+    assert store.get_case("c1")["consent_training"] is True and store.get_case("c2")["consent_training"] is False
+    assert store.set_training_consent("c1", False) is True and store.get_case("c1")["consent_training"] is False
+    assert store.set_training_consent("nope", True) is False
 
 
 def test_case_records_since_includes_closed_cases_oldest_first(store):

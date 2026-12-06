@@ -45,12 +45,13 @@ class FirestoreCaseStore:
 
     def add_case(self, case: Case, scored_by: str = "model", details: Optional[Dict[str, Any]] = None,
                  photo_file: Optional[str] = None, patient_id: Optional[str] = None,
-                 photo_stats: Optional[Dict[str, float]] = None) -> None:
+                 photo_stats: Optional[Dict[str, float]] = None, consent_training: bool = False) -> None:
         try:
             self._cases.document(case.case_id).create({
                 "tier": case.tier, "p_urgent": float(case.p_urgent), "submitted_at": _utc(case.submitted_at),
                 "scored_by": scored_by, "status": "open", "details": details or {}, "photo_file": photo_file,
-                "patient_id": patient_id, "decided_at": None, "photo_stats": photo_stats or {}})
+                "patient_id": patient_id, "decided_at": None, "photo_stats": photo_stats or {},
+                "consent_training": bool(consent_training)})
         except AlreadyExists as exc:
             raise ValueError(f"case {case.case_id} already exists") from exc
 
@@ -61,11 +62,18 @@ class FirestoreCaseStore:
                 "submitted_at": _iso(d["submitted_at"]), "scored_by": d["scored_by"], "status": d["status"],
                 "details": d.get("details") or {}, "photo_file": d.get("photo_file"),
                 "patient_id": d.get("patient_id"), "decided_at": _iso(d.get("decided_at")),
-                "photo_stats": d.get("photo_stats") or {}}
+                "photo_stats": d.get("photo_stats") or {}, "consent_training": bool(d.get("consent_training"))}
 
     def get_case(self, case_id: str) -> Optional[Dict[str, Any]]:
         snap = self._cases.document(case_id).get()
         return self._case(snap) if snap.exists else None
+
+    def set_training_consent(self, case_id: str, allowed: bool) -> bool:
+        ref = self._cases.document(case_id)
+        if not ref.get().exists:
+            return False
+        ref.update({"consent_training": bool(allowed)})
+        return True
 
     def cases_for_patient(self, patient_id: str) -> List[Dict[str, Any]]:
         # sorted here rather than in the query, so no composite index is needed

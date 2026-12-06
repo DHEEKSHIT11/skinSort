@@ -80,6 +80,30 @@ function card(c) {
     ? "A dermatologist has reviewed your photo. The clinic will contact you about what happens next."
     : "A dermatologist will review it. You do not need to do anything.", "mycase-note"));
 
+  // training consent: shown on every case, changeable at any time
+  var consent = el("p", undefined, "mycase-consent small");
+  function showConsent(on) {
+    consent.textContent = on
+      ? "You allow this case to be used to improve SkinSort (without your name or e-mail). "
+      : "This case is not used to improve SkinSort. ";
+    var change = el("button", on ? "Stop using it" : "Allow it", "link-button");
+    change.type = "button";
+    change.addEventListener("click", function () {
+      change.disabled = true;
+      PatientAuth.api("/me/cases/" + encodeURIComponent(c.case_id) + "/consent", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ training: !on })
+      }).then(function (r) { if (!r.ok) { throw new Error("consent"); } return r.json(); })
+        .then(function (updated) { c.consent_training = updated.consent_training; showConsent(updated.consent_training); })
+        .catch(function () {
+          change.disabled = false;
+          message.textContent = "Could not change that setting. Please try again."; message.hidden = false;
+        });
+    });
+    consent.appendChild(change);
+  }
+  showConsent(Boolean(c.consent_training));
+  info.appendChild(consent);
+
   var answers = el("ul", undefined, "answers");
   ANSWERS.forEach(function (a) {
     var v = String(c.answers[a[0]] || "");
