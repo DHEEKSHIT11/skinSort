@@ -1,0 +1,7 @@
+# The daily model check (python -m src.monitoring.check, .github/workflows/model-monitoring.yml):
+# a light install, no PyTorch. Versions match requirements-model.txt.
+numpy==2.4.6
+PyYAML==6.0.3
+requests==2.34.2
+google-auth==2.63.3
+google-cloud-firestore==2.34.2

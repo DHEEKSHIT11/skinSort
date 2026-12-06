@@ -1,0 +1,23 @@
+# Model monitoring (src/monitoring, run daily by .github/workflows/model-monitoring.yml).
+# Data drift: recent cases vs the phone photos the model was trained on (configs/monitoring_reference.json).
+# Model decay: the model's tier vs the dermatologist's final tier, from the review decisions.
+
+window_days: 30              # look at cases sent / decisions made in the last N days
+
+# --- data drift (Population Stability Index per input; 0.1 = small shift, 0.25 = large shift)
+min_cases: 30                # fewer cases in the window: too few to judge drift, nothing is triggered
+psi_warn: 0.10
+psi_drift: 0.25
+drifted_inputs_to_retrain: 2 # retrain when at least this many inputs drift past psi_drift
+# prediction drift: share of model-scored cases flagged urgent, vs the share on the validation photos
+urgent_share_shift_to_retrain: 0.20   # absolute difference, e.g. 0.52 -> 0.75
+
+# --- model decay (dermatologists' decisions are the ground truth)
+min_decisions: 20
+min_urgent_decisions: 10     # urgent recall is only judged with at least this many cases the doctor called urgent
+min_urgent_recall: 0.70      # validation 0.85, phone test 0.74: below 0.70 the model misses too many urgent cases
+override_rate_warn: 0.60     # the model flags generously (precision ~0.18), so doctors often lower the tier;
+                             # a high override rate is a warning, not on its own a reason to retrain
+
+# --- retraining
+cooldown_days: 7             # after a monitoring-triggered retrain, do not trigger another for N days

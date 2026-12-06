@@ -21,7 +21,8 @@ CREATE TABLE IF NOT EXISTS cases (
     status       TEXT NOT NULL DEFAULT 'open',
     details      TEXT NOT NULL DEFAULT '{}',
     photo_file   TEXT,
-    patient_id   TEXT
+    patient_id   TEXT,
+    photo_stats  TEXT
 );
 CREATE TABLE IF NOT EXISTS decisions (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -49,7 +50,7 @@ CREATE INDEX IF NOT EXISTS cases_by_patient ON cases (patient_id);
 CREATE INDEX IF NOT EXISTS devices_by_user ON devices (uid);
 """
 # columns added after the first release: a queue.db from before gets them on open
-ADDED_COLUMNS = [("cases", "patient_id", "TEXT"), ("decisions", "doctor_id", "TEXT")]
+ADDED_COLUMNS = [("cases", "patient_id", "TEXT"), ("decisions", "doctor_id", "TEXT"), ("cases", "photo_stats", "TEXT")]
 
 
 def _iso(value: datetime) -> str:
@@ -79,16 +80,18 @@ class CaseStore:
     # ---- cases and decisions ----
 
     def add_case(self, case: Case, scored_by: str = "model", details: Optional[Dict[str, Any]] = None,
-                 photo_file: Optional[str] = None, patient_id: Optional[str] = None) -> None:
+                 photo_file: Optional[str] = None, patient_id: Optional[str] = None,
+                 photo_stats: Optional[Dict[str, float]] = None) -> None:
         """details = the patient's answers, sex and age; photo_file = the name of the saved photo;
-        patient_id = the signed-in patient's Firebase uid (None for the anonymous web form)."""
+        patient_id = the signed-in patient's Firebase uid (None for the anonymous web form);
+        photo_stats = brightness, contrast, sharpness... of the photo, for drift monitoring (src/monitoring)."""
         try:
             with self._lock, self._db:
                 self._db.execute(
                     "INSERT INTO cases (case_id, tier, p_urgent, submitted_at, scored_by, details, photo_file, "
-                    "patient_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    "patient_id, photo_stats) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (case.case_id, case.tier, case.p_urgent, _iso(case.submitted_at), scored_by,
-                     json.dumps(details or {}), photo_file, patient_id))
+                     json.dumps(details or {}), photo_file, patient_id, json.dumps(photo_stats or {})))
         except sqlite3.IntegrityError as exc:
             raise ValueError(f"case {case.case_id} already exists") from exc
 
@@ -104,6 +107,7 @@ class CaseStore:
     def _case(row: sqlite3.Row) -> Dict[str, Any]:
         found = dict(row)
         found["details"] = json.loads(found["details"])
+        found["photo_stats"] = json.loads(found.get("photo_stats") or "{}")
         return found
 
     def cases_for_patient(self, patient_id: str) -> List[Dict[str, Any]]:
@@ -120,6 +124,14 @@ class CaseStore:
         with self._lock:
             rows = self._db.execute("SELECT *, NULL AS decided_at FROM cases WHERE status = 'open' "
                                     "ORDER BY submitted_at, case_id").fetchall()
+        return [self._case(r) for r in rows]
+
+    def case_records_since(self, since: datetime) -> List[Dict[str, Any]]:
+        """Every case (open or closed) sent at or after `since`, oldest first: what drift monitoring reads."""
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT c.*, (SELECT decided_at FROM decisions d WHERE d.case_id = c.case_id) AS decided_at "
+                "FROM cases c WHERE c.submitted_at >= ? ORDER BY c.submitted_at, c.case_id", (_iso(since),)).fetchall()
         return [self._case(r) for r in rows]
 
     def open_cases(self) -> List[Case]:

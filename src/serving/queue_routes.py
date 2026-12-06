@@ -15,6 +15,7 @@ from PIL import Image
 from pydantic import BaseModel
 
 from src.queue.ranker import Case, QueueConfig, days_waiting, rank, score
+from src.intake.quality import UnreadablePhoto, measure
 from src.queue.views import arrange
 from src.serving.answers import case_details
 from src.serving.auth import require_doctor
@@ -85,7 +86,7 @@ def add_queue_routes(app: FastAPI, score_photo: Callable[..., Awaitable[Dict[str
         photos.save(photo_file, data)
         try:
             store().add_case(Case(case_id, tier, p_urgent, datetime.now(timezone.utc)), scored_by, details,
-                             photo_file, patient_id=patient_id)
+                             photo_file, patient_id=patient_id, photo_stats=photo_stats(data))
         except Exception:
             photos.delete(photo_file)
             raise
@@ -162,6 +163,15 @@ def photo_response(app: FastAPI, found: Optional[Dict[str, Any]]) -> Response:
     if data is None:
         raise HTTPException(404, "no photo for this case")
     return Response(content=data, media_type=media_type(found["photo_file"]))
+
+
+def photo_stats(data: bytes) -> Optional[Dict[str, float]]:
+    """The photo's size, brightness, contrast and sharpness, kept with the case so drift monitoring
+    (src/monitoring) can compare new photos with the training photos without reading the photos."""
+    try:
+        return {k: round(float(v), 3) for k, v in measure(data).items()}
+    except UnreadablePhoto:
+        return None
 
 
 def render_metrics(stats: Dict[str, Any]) -> str:

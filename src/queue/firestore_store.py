@@ -44,12 +44,13 @@ class FirestoreCaseStore:
     # ---- cases and decisions ----
 
     def add_case(self, case: Case, scored_by: str = "model", details: Optional[Dict[str, Any]] = None,
-                 photo_file: Optional[str] = None, patient_id: Optional[str] = None) -> None:
+                 photo_file: Optional[str] = None, patient_id: Optional[str] = None,
+                 photo_stats: Optional[Dict[str, float]] = None) -> None:
         try:
             self._cases.document(case.case_id).create({
                 "tier": case.tier, "p_urgent": float(case.p_urgent), "submitted_at": _utc(case.submitted_at),
                 "scored_by": scored_by, "status": "open", "details": details or {}, "photo_file": photo_file,
-                "patient_id": patient_id, "decided_at": None})
+                "patient_id": patient_id, "decided_at": None, "photo_stats": photo_stats or {}})
         except AlreadyExists as exc:
             raise ValueError(f"case {case.case_id} already exists") from exc
 
@@ -59,7 +60,8 @@ class FirestoreCaseStore:
         return {"case_id": snap.id, "tier": d["tier"], "p_urgent": d["p_urgent"],
                 "submitted_at": _iso(d["submitted_at"]), "scored_by": d["scored_by"], "status": d["status"],
                 "details": d.get("details") or {}, "photo_file": d.get("photo_file"),
-                "patient_id": d.get("patient_id"), "decided_at": _iso(d.get("decided_at"))}
+                "patient_id": d.get("patient_id"), "decided_at": _iso(d.get("decided_at")),
+                "photo_stats": d.get("photo_stats") or {}}
 
     def get_case(self, case_id: str) -> Optional[Dict[str, Any]]:
         snap = self._cases.document(case_id).get()
@@ -75,6 +77,10 @@ class FirestoreCaseStore:
     def open_case_records(self) -> List[Dict[str, Any]]:
         found = [self._case(s) for s in self._cases.where(filter=FieldFilter("status", "==", "open")).stream()]
         return sorted(found, key=lambda c: (c["submitted_at"], c["case_id"]))
+
+    def case_records_since(self, since: datetime) -> List[Dict[str, Any]]:
+        query = self._cases.where(filter=FieldFilter("submitted_at", ">=", _utc(since)))   # one field: no extra index
+        return sorted((self._case(s) for s in query.stream()), key=lambda c: (c["submitted_at"], c["case_id"]))
 
     def open_cases(self) -> List[Case]:
         snaps = self._cases.where(filter=FieldFilter("status", "==", "open")).stream()
