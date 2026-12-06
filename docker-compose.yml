@@ -1,1 +1,157 @@
-# local full stack
+# SkinSort local full stack: the triage API with Prometheus and Grafana monitoring, plus the
+# model trainer from docker/Dockerfile on demand. Run every command from the repository root.
+#
+#   docker compose up -d --build                     # api :8080, prometheus :9090, grafana :3000
+#   docker compose --profile train run --rm trainer  # model pipeline on CPU (needs data, checkpoints, mlflow.db)
+#   docker compose --profile gpu run --rm trainer-gpu   # image backbones on an NVIDIA GPU
+#   docker compose down                              # stop; `down -v` also deletes the queue and metric history
+#
+# The API needs the exported model in ./models/triage_model (see monitoring/README.md for the two ways
+# to get it). Without it the API still starts, scores nothing, and the "model not loaded" alert fires.
+# Defaults below can be overridden from a .env file next to this one (gitignored).
+
+name: skinsort
+
+# Shared by both trainer services. The trainer writes its results back to the repository folders,
+# the same places a local run (`python -m src.training.pipeline`) uses.
+x-trainer: &trainer
+  shm_size: "2gb"                   # PyTorch DataLoader workers pass batches through /dev/shm
+  volumes:
+    - ./Data-Pipeline/data:/app/Data-Pipeline/data:ro   # DVC data (`dvc pull` in Data-Pipeline/)
+    - ./outputs:/app/outputs        # backbone checkpoints in (outputs/models/<backbone>/best.pt), reports out
+    - ./models:/app/models          # `registry export` writes models/triage_model for the api service
+    - ./mlruns:/app/mlruns          # MLflow run artifacts
+    # mlflow.db stores absolute artifact paths of the machine that logged the runs. Mounting mlruns at
+    # this repository's absolute path too keeps runs logged on this machine (outside Docker) readable,
+    # and puts new runs where `mlflow ui` on this machine looks for them.
+    - ./mlruns:${PWD}/mlruns
+    - type: bind
+      source: ./mlflow.db
+      target: /app/mlflow.db        # params.yaml mlflow.tracking_uri = sqlite:///mlflow.db
+      bind:
+        create_host_path: false     # a missing mlflow.db is an error, not an empty folder named mlflow.db
+
+services:
+  # ------------------------------------------------------------------ triage API
+  # A new named volume is owned by root and the API runs as the image's non-root user "app"
+  # (uid 1000), so this one-shot step hands the queue volume over before the API starts.
+  queue-init:
+    image: busybox:1.37.0
+    command: ["chown", "1000:1000", "/data"]
+    volumes:
+      - queue:/data
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: serving_base          # the API without a baked-in model; the model is mounted below
+    image: skinsort-serving-base
+    ports:
+      - "8080:8080"
+    environment:
+      MODEL_DIR: /app/models/triage_model
+      QUEUE_DB: /data/queue.db      # review queue in SQLite (the cloud uses Firestore)
+      QUEUE_PHOTOS: /data/queue_photos
+      DOCTOR_USER: ${DOCTOR_USER:-doctor}             # local doctor login for /review (never set in the cloud)
+      DOCTOR_PASSWORD: ${DOCTOR_PASSWORD:-demo-pass}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}   # optional: patient sign-in (POST /cases needs it)
+      FIREBASE_API_KEY: ${FIREBASE_API_KEY:-}
+    volumes:
+      - ./models/triage_model:/app/models/triage_model:ro
+      - queue:/data
+    depends_on:
+      queue-init:
+        condition: service_completed_successfully
+    healthcheck:                    # /health answers 200 even without a model; the model is checked by Prometheus
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 60s             # the first /health call loads the model
+      retries: 3
+    restart: unless-stopped
+
+  # ------------------------------------------------------------------ monitoring
+  # /health always answers 200, so "is the model loaded?" is a blackbox probe that succeeds only
+  # when the /health body says "model_loaded": true (monitoring/blackbox/blackbox.yml).
+  blackbox:
+    image: prom/blackbox-exporter:v0.30.0
+    command: ["--config.file=/etc/blackbox/blackbox.yml"]
+    volumes:
+      - ./monitoring/blackbox/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --web.enable-lifecycle      # lets `curl -X POST localhost:9090/-/reload` pick up edited rules
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    depends_on:
+      - api
+      - blackbox
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.3.2
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-skinsort}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"           # anyone on this machine can view, read-only
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/skinsort.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./monitoring/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+  # ------------------------------------------------------------------ training (profiles: not started by `up`)
+  # Model pipeline (src.training.pipeline): fusion head -> bias -> selection -> registry gate -> export.
+  # Code and params.yaml come from the image, so rebuild after changing them (`run --build`).
+  trainer:
+    <<: *trainer
+    profiles: ["train"]
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: trainer
+    image: skinsort-trainer
+    command: ["src.training.pipeline"]
+
+  # Image backbones (src.training.train) on a machine with an NVIDIA GPU and the NVIDIA Container Toolkit.
+  # Same trainer image, built with CUDA PyTorch; TORCH_INDEX picks the CUDA build (torch 2.15.0 has cu132, cu134).
+  trainer-gpu:
+    <<: *trainer
+    profiles: ["gpu"]
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: trainer
+      args:
+        TORCH_INDEX: ${TORCH_INDEX:-https://download.pytorch.org/whl/cu132}
+    image: skinsort-trainer-gpu
+    command: ["src.training.train"]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+volumes:
+  queue:            # review-queue SQLite database and case photos
+  prometheus-data:  # metric history

@@ -1,0 +1,13 @@
+# Grafana datasource for the local stack (docker-compose.yml): the Prometheus container.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus               # the dashboard JSON refers to this uid
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: 15s           # = Prometheus scrape_interval

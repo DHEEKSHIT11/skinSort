@@ -1,0 +1,79 @@
+# SkinSort alert rules (loaded by monitoring/prometheus/prometheus.yml). Metric meanings: docs/queue_metrics.md.
+# Check:   docker run --rm -v "$PWD/monitoring/prometheus:/p" --entrypoint promtool prom/prometheus:v3.16.0 check rules /p/alert_rules.yml
+#
+# severity: critical = the service is not doing its job now; warning = look at it today.
+
+groups:
+  - name: skinsort-service
+    rules:
+      - alert: SkinSortApiDown
+        # Prometheus could not scrape api:8080/metrics. One minute rides out a container restart.
+        expr: up{job="skinsort-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: SkinSort API is down
+          description: >-
+            Prometheus has not reached {{ $labels.instance }} for 1 minute. Patients cannot send cases and
+            dermatologists cannot see the queue. Check `docker compose ps` and `docker compose logs api`.
+
+      - alert: SkinSortModelNotLoaded
+        # The API is up but /health says "model_loaded": false (blackbox probe, job skinsort-model).
+        # New cases are still saved, but by the fallback: tier "priority", first come first served,
+        # so urgent cases are no longer moved forward. Five minutes covers the model load at startup.
+        # The `and` keeps this quiet while the API itself is down (SkinSortApiDown covers that).
+        expr: probe_success{job="skinsort-model"} == 0 and on() up{job="skinsort-api"} == 1
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: SkinSort API is running without its model
+          description: >-
+            /health reports model_loaded = false. Check that models/triage_model exists and holds an MLmodel
+            file (python -m src.training.registry export), then `docker compose restart api`.
+
+  - name: skinsort-triage
+    rules:
+      - alert: SkinSortFallbackScoring
+        # Any case saved without a model score in the last 15 minutes. Each one is a real patient whose
+        # case was not triaged, so even one is worth a look (it usually comes with SkinSortModelNotLoaded).
+        expr: increase(skinsort_cases_scored_total{scorer="fallback"}[15m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: Cases are being scored by the fallback instead of the model
+          description: >-
+            About {{ printf "%.0f" $value }} case(s) in the last 15 minutes were saved as tier "priority" without a
+            model score. Find out why the model failed (`docker compose logs api`); a dermatologist should
+            look at those cases first.
+
+      - alert: SkinSortCaseWaitingTooLong
+        # The project promise is that nobody waits more than 30 days. In the queue simulation a clinic
+        # that keeps up never has a case older than ~8.4 days (docs/queue_simulation.md, aging_per_day 12),
+        # so 14 days means the clinic is falling behind, with time left before the promise is broken.
+        expr: skinsort_queue_oldest_open_days > 14
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: A case has waited more than 14 days for review
+          description: >-
+            The longest-waiting open case has waited {{ $value | humanize }} days. The clinic is falling
+            behind demand; review the oldest cases first (GET /queue?sort=oldest) before any reaches 30 days.
+
+      - alert: SkinSortHighOverrideRate
+        # Share of all decisions where the dermatologist changed the model's tier. The shipped model flags
+        # generously on purpose (urgent recall target 0.85, urgent precision ~0.18), so doctors lowering
+        # the tier is normal and a rate around 0.5 is expected. Above 0.6 the model and the doctors disagree
+        # more than expected: a sign of drift and a reason to look at retraining. Same threshold and minimum
+        # as the daily model-monitoring job (configs/monitoring.yaml); fewer than 20 decisions is too few to judge.
+        expr: skinsort_override_rate > 0.6 and on(instance) skinsort_decisions_total >= 20
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: Dermatologists override the model's tier more than 60% of the time
+          description: >-
+            Override rate is {{ $value | humanizePercentage }} over all recorded decisions. Compare with the
+            model-monitoring report (drift and urgent recall) before deciding to retrain.
