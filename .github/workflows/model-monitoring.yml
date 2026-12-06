@@ -3,7 +3,9 @@
 #   retrain -> Slack "retraining triggered" + start model-pipeline-cd (pull the latest DVC data, retrain,
 #              validate, compare with the deployed model, deploy only if it is at least as good)
 #   warning -> Slack warning;  ok / not-enough-data -> report only (Actions summary + artifact)
-# A retrain is not started again within cooldown_days of the last one. The numbers also go to Cloud
+# A retrain is not started again within cooldown_days of the last one. Demo: run it by hand with
+# simulate = drift / decay / both: the same check on made-up cases (src/monitoring/simulate.py), which
+# triggers the real retraining; its numbers go to separate "simulated" metrics. The numbers also go to Cloud
 # Monitoring (custom.googleapis.com/skinsort/*) for the dashboard. The job reads only answers, age, sex,
 # photo measurements and review decisions from Firestore: no photos, names or emails leave Google Cloud.
 # Same keyless login and secrets as model-pipeline-cd (Workload Identity Federation, skinsort-pipeline).
@@ -17,8 +19,13 @@ on:
       window_days:
         description: "Days of cases and decisions to check"
         default: "30"
+      simulate:
+        description: "Demo: run the check on made-up drifted / decayed cases instead of the live queue"
+        type: choice
+        options: [none, drift, decay, both]
+        default: none
       force_retrain:
-        description: "Start retraining even if the check finds nothing (demo)"
+        description: "Start retraining even if the check finds nothing"
         type: boolean
         default: false
 
@@ -62,7 +69,12 @@ jobs:
 
       - name: Check data drift and model decay
         id: check
-        run: python -m src.monitoring.check --days "${{ inputs.window_days || 30 }}" --cloud-metrics
+        env:
+          SIMULATE: ${{ inputs.simulate || 'none' }}
+        run: |
+          args=(--days "${{ inputs.window_days || 30 }}" --cloud-metrics)
+          if [ "$SIMULATE" != none ]; then args+=(--simulate "$SIMULATE"); fi    # demo: made-up cases, simulated metrics
+          python -m src.monitoring.check "${args[@]}"
 
       - name: Keep the report
         if: always()
@@ -77,9 +89,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           STATUS: ${{ steps.check.outputs.status }}
           REASONS: ${{ steps.check.outputs.reasons }}
+          SIMULATED: ${{ steps.check.outputs.simulated }}
           FORCE: ${{ inputs.force_retrain || false }}
         run: |
           if [ "$FORCE" = "true" ]; then STATUS=retrain; REASONS="started by hand${REASONS:+; $REASONS}"; fi
+          # a simulated run demonstrates the trigger, so the cooldown (meant for real repeats) does not hold it back
+          if [ "${SIMULATED:-none}" != none ]; then FORCE=true; REASONS="SIMULATED $SIMULATED (demo, made-up cases): $REASONS"; fi
           case "$STATUS" in
             retrain)
               cooldown=$(python -c "import yaml; print(yaml.safe_load(open('configs/monitoring.yaml'))['cooldown_days'])")

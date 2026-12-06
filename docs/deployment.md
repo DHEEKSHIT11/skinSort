@@ -167,6 +167,7 @@ In a browser:
 
 - **Dashboard**: Cloud Monitoring → Dashboards → **SkinSort**. It shows requests by status, response
   time p50/p95, 5xx errors, instances, memory, the uptime check, and the model charts (section 7).
+  Lines marked "(simulated)" come from demo runs.
 - **Uptime check**: `/health` on the public address every 5 minutes, from several regions. It must
   report `"model_loaded":true`.
 - **Alert policies** (e-mail), defined in `monitoring/cloud/alerts/`:
@@ -212,9 +213,23 @@ dashboard charts drift and decay over time. The report is attached to the Action
 Privacy: the check reads only answers, age, sex, the photo measurements and decisions. Photos,
 names and e-mails never leave Google Cloud.
 
+**Demonstrating the automatic trigger.** While the live queue is too small to judge, run the same
+check on made-up cases instead (`src/monitoring/simulate.py`). They are sampled from the training
+photos and then shifted: darker photos and different answers for drift, or the model missing
+urgent cases for decay. The real decision logic then finds the problem and starts the real
+retraining pipeline, which redeploys automatically.
+
+Everything simulated is labelled as such: the report, the Slack message, and separate
+`custom.googleapis.com/skinsort/simulated/*` metrics, shown as "(simulated)" lines on the
+dashboard. These never fire the live alerts. `python -m src.monitoring.simulate --project <PROJECT_ID>`
+writes a simulated day of history to those metrics (drift and decay growing hour by hour), so the
+dashboard charts show a trend.
+
 ```bash
-gh workflow run model-monitoring.yml                              # check now
-gh workflow run model-monitoring.yml -f force_retrain=true        # demo: start retraining regardless
+gh workflow run model-monitoring.yml                              # check the live queue now
+gh workflow run model-monitoring.yml -f simulate=drift            # demo: simulated drift -> automatic retrain + redeploy
+gh workflow run model-monitoring.yml -f simulate=decay            # demo: simulated decay (urgent recall drops)
+gh workflow run model-monitoring.yml -f force_retrain=true        # start retraining regardless
 CASE_STORE=firestore FIREBASE_PROJECT_ID=<PROJECT_ID> python -m src.monitoring.check   # same check locally
 python -m src.monitoring.reference      # rebuild the reference after a new data version or model
 ```
@@ -268,5 +283,9 @@ Artifact Registry repositories, or simply the whole project.
 6. **5:00 Deploy job.** Show `deploy/deploy.sh` at work: the revision without traffic, the smoke-test PASS lines, the switch. Show the Slack message.
 7. **6:00 Verify.** `curl /health`, then `curl /triage` with a photo (inference), then the site in a browser: patient sends a photo, doctor reviews it.
 8. **7:00 Monitoring.** The Cloud Monitoring dashboard, the uptime check and the alert policies; Cloud Run logs.
-9. **8:00 Drift and retraining.** Run `model-monitoring` by hand with `force_retrain=true`. Show the report, the "Retraining triggered" Slack message and the new `model-pipeline-cd` run.
+9. **8:00 Drift and retraining.**
+   - Run `model-monitoring` by hand with `simulate = drift`.
+   - Show the report: the inputs that drifted and their PSI values.
+   - Show the "Retraining triggered" Slack message, the `model-pipeline-cd` run it started, and the automatic redeploy at the end.
+   - Show the "(simulated)" lines on the dashboard.
 10. **9:15 Rollback.** Show the revisions list and the one-line rollback; the smoke test protects the site automatically.

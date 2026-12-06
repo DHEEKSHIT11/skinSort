@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from src.monitoring import check, cloud_metrics
+from src.monitoring import check, cloud_metrics, simulate
 from src.monitoring.decay import decay_report
 from src.monitoring.drift import build_profile, drift_report, psi
 from src.monitoring.features import ANSWERS, answer_state, case_features, sex_state, training_features
@@ -25,13 +25,7 @@ PROFILE = json.loads((ROOT / "configs" / "monitoring_reference.json").read_text(
 NOW = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
 
 
-def sample_value(ref, rng):
-    """A number drawn so that it lands in the reference's bins with the reference's shares."""
-    edges = ref["edges"]
-    i = rng.choices(range(len(edges) + 1), weights=ref["shares"])[0]
-    low = edges[i - 1] if i > 0 else edges[0] - 10
-    high = edges[i] if i < len(edges) else edges[-1] + 10
-    return rng.uniform(low, high)
+sample_value = simulate.sample_value
 
 
 def like_training(rng, darker=0.0, answers_yes=False):
@@ -193,3 +187,47 @@ def test_a_sent_case_keeps_its_photo_measurements():
     case_id = client.post("/cases", files=PHOTO).json()["case_id"]
     stats = client.app.state.queue_store.get_case(case_id)["photo_stats"]
     assert set(stats) == {"width", "height", "brightness", "contrast", "sharpness"}
+
+
+# ---- simulated runs (demo of the automatic trigger, src/monitoring/simulate.py) ----
+
+@pytest.mark.parametrize("kind,reason", [("drift", "data drift"), ("decay", "urgent recall"), ("both", "data drift")])
+def test_each_simulated_problem_triggers_retraining(kind, reason):
+    report = check.evaluate(simulate.simulated_store(PROFILE, kind, NOW), PROFILE, CFG, NOW)
+    assert report["status"] == "retrain" and reason in report["reasons"][0]
+
+
+def test_a_simulated_queue_without_a_shift_is_healthy():
+    store = simulate.simulated_store(PROFILE, "both", NOW, shift=0.0, decay=0.0)
+    report = check.evaluate(store, PROFILE, CFG, NOW)
+    assert report["reasons"] == [] and report["decay"]["urgent_recall"] >= 0.7
+    with pytest.raises(ValueError):
+        simulate.simulated_store(PROFILE, "flood", NOW)
+
+
+def test_a_simulated_run_is_labelled_everywhere(tmp_path, monkeypatch):
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out.txt"))
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary.md"))
+    monkeypatch.setenv("QUEUE_DB", str(tmp_path / "never-opened.db"))
+    assert check.main(["--simulate", "drift", "--out", str(tmp_path / "report")]) == 0
+    report = json.loads((tmp_path / "report" / "report.json").read_text())
+    assert report["simulated"] == "drift" and report["reasons"][0].startswith("[simulated drift]")
+    assert "simulated=drift\n" in (tmp_path / "out.txt").read_text()
+    assert "SIMULATED drift" in (tmp_path / "summary.md").read_text()
+    assert not (tmp_path / "never-opened.db").exists()             # the live queue is not read
+
+
+def test_simulated_history_goes_to_separate_metrics_oldest_first():
+    posts = []
+
+    class Session:
+        def post(self, url, json, timeout):
+            posts.append(json["timeSeries"])
+            return type("R", (), {"raise_for_status": lambda self: None})()
+
+    points = simulate.history("proj", PROFILE, CFG, hours=6, now=NOW, session=Session())
+    assert [p["status"] for p in points][0] != "retrain" and points[-1]["status"] == "retrain"
+    types = {s["metric"]["type"] for batch in posts for s in batch}
+    assert types and all(t.startswith(simulate.SIM_PREFIX) for t in types)
+    ends = [batch[0]["points"][0]["interval"]["endTime"] for batch in posts]
+    assert ends == sorted(ends) and len(ends) == 7

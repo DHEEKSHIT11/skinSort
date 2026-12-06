@@ -63,11 +63,16 @@ for file in "$CLOUD_DIR"/alerts/*.json; do
   fi
 done
 
-say "Dashboard"
-if [ -n "$(gcloud monitoring dashboards list --project "$PROJECT_ID" --filter='displayName="SkinSort"' --format='value(name)')" ]; then
-  echo "exists: SkinSort (delete it in the console to recreate it from monitoring/cloud/dashboard.json)"
+say "Dashboard (kept in step with monitoring/cloud/dashboard.json)"
+render "$CLOUD_DIR/dashboard.json" "$TMP/dashboard.json"
+DASH=$(gcloud monitoring dashboards list --project "$PROJECT_ID" --filter='displayName="SkinSort"' --format='value(name)' | head -1)
+if [ -n "$DASH" ]; then
+  ETAG=$(gcloud monitoring dashboards describe "${DASH##*/}" --project "$PROJECT_ID" --format='value(etag)')
+  python3 -c "import json, sys; d = json.load(open(sys.argv[1])); d['etag'] = sys.argv[2]; json.dump(d, open(sys.argv[1], 'w'))" \
+    "$TMP/dashboard.json" "$ETAG"
+  gcloud monitoring dashboards update "${DASH##*/}" --project "$PROJECT_ID" --config-from-file="$TMP/dashboard.json" --format='value(name)' >/dev/null
+  echo "updated: SkinSort"
 else
-  render "$CLOUD_DIR/dashboard.json" "$TMP/dashboard.json"
   gcloud monitoring dashboards create --project "$PROJECT_ID" --config-from-file="$TMP/dashboard.json" --format='value(name)' >/dev/null
   echo "created: SkinSort"
 fi
