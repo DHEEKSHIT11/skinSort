@@ -175,3 +175,19 @@ def test_sending_a_photo_needs_an_account():
     for path in ("/", "/patients", "/submit", "/account", "/my-cases"):
         text = client().get(path).text.lower()
         assert "without an account" not in text and "accounts needed" not in text and "no account" not in text, path
+
+
+def test_training_consent_is_an_unticked_opt_in_sent_with_the_form():
+    import re
+    page = client().get("/submit").text
+    box = re.search(r'<input[^>]*id="consent-training"[^>]*>', page).group(0)
+    assert 'type="checkbox"' in box and 'name="consent_training"' in box and 'value="yes"' in box
+    assert 'form="form"' in box                  # outside the <form>, still sent by new FormData(form)
+    assert "checked" not in box                  # opt-in: never ticked by default
+    assert "reviewed the same way either way" in page
+
+
+def test_my_cases_lets_the_patient_change_their_training_choice():
+    page = client().get("/my-cases").text
+    assert '"/consent"' in page and "training: !on" in page
+    assert "Stop using it" in page and "Allow it" in page

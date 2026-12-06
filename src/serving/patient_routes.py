@@ -20,6 +20,11 @@ class Profile(BaseModel):
     name: Optional[str] = Field(None, max_length=80)
 
 
+class TrainingConsent(BaseModel):
+    """May this case (photo + answers, without name or e-mail) be used to improve the model?"""
+    training: bool
+
+
 class Device(BaseModel):
     token: str = Field(..., min_length=20, max_length=4096)          # the FCM registration token
     platform: Literal["android", "ios", "web"] = "android"
@@ -30,7 +35,8 @@ def patient_view(case: Dict[str, Any]) -> Dict[str, Any]:
     reviewed = case["status"] != "open"
     return {"case_id": case["case_id"], "submitted_at": case["submitted_at"],
             "status": "reviewed" if reviewed else "waiting", "reviewed_at": case.get("decided_at"),
-            "answers": case["details"], "photo_url": f"/me/cases/{case['case_id']}/photo"}
+            "answers": case["details"], "photo_url": f"/me/cases/{case['case_id']}/photo",
+            "consent_training": bool(case.get("consent_training"))}
 
 
 def add_patient_routes(app: FastAPI) -> None:
@@ -79,6 +85,13 @@ def add_patient_routes(app: FastAPI) -> None:
     @app.get("/me/cases/{case_id}")
     def my_case(case_id: str, user: User = Depends(require_user)) -> Dict[str, Any]:
         return patient_view(own_case(case_id, user))
+
+    @app.post("/me/cases/{case_id}/consent")
+    def my_consent(case_id: str, body: TrainingConsent, user: User = Depends(require_user)) -> Dict[str, Any]:
+        """Give or withdraw consent for training at any time; every later export follows it."""
+        case = own_case(case_id, user)
+        case_store(app).set_training_consent(case["case_id"], body.training)
+        return patient_view({**case, "consent_training": body.training})
 
     @app.get("/me/cases/{case_id}/photo")
     def my_photo(case_id: str, user: User = Depends(require_user)) -> Response:

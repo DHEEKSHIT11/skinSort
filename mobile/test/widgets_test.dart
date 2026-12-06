@@ -1,10 +1,14 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:skinsort_patient/screens/my_cases_screen.dart';
+import 'package:skinsort_patient/api/models.dart';
 import 'package:skinsort_patient/screens/send_photo_screen.dart';
 import 'package:skinsort_patient/widgets/answers.dart';
+import 'package:skinsort_patient/widgets/case_card.dart';
 
 import 'helpers.dart';
 
@@ -138,6 +142,7 @@ void main() {
         'age': '45',
       });
       expect(sentCase!.headers['Authorization'], 'Bearer token-1');
+      expect(parts.fields.containsKey('consent_training'), isFalse); // the box was left unticked
     });
 
     testWidgets('an age out of range is caught before review', (tester) async {
@@ -179,6 +184,136 @@ void main() {
       expect(find.text('Sign in again'), findsOneWidget);
       expect(find.text('Thank you, your photo was received'), findsNothing);
       expect(services.auth.current, isNull);
+    });
+  });
+
+  group('training consent', () {
+    const onText = 'You allow this case to be used to improve SkinSort (without your name or e-mail).';
+    const offText = 'This case is not used to improve SkinSort.';
+    const failed = 'Could not change that setting. Please try again.';
+
+    PatientCase aCase({required bool consent}) => PatientCase(
+          caseId: 'aaa111bbb222',
+          submittedAt: DateTime(2026, 12, 5, 10),
+          reviewed: false,
+          reviewedAt: null,
+          answers: const {'q_itch': '7'},
+          photoUrl: '/me/cases/aaa111bbb222/photo',
+          consentTraining: consent,
+        );
+
+    testWidgets('the case card shows each state', (tester) async {
+      phoneScreen(tester);
+      for (final consent in [true, false]) {
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(body: CaseCard(item: aCase(consent: consent), photo: Future.value(null), onToggleConsent: () {})),
+        ));
+        await settle(tester, 200);
+        expect(find.text(onText), consent ? findsOneWidget : findsNothing);
+        expect(find.text(offText), consent ? findsNothing : findsOneWidget);
+        expect(find.text('Stop using it'), consent ? findsOneWidget : findsNothing);
+        expect(find.text('Allow it'), consent ? findsNothing : findsOneWidget);
+      }
+    });
+
+    Map<String, Object?> caseJson({required bool consent}) => {
+          'case_id': 'aaa111bbb222',
+          'submitted_at': '2026-12-05T10:02:11+00:00',
+          'status': 'waiting',
+          'reviewed_at': null,
+          'answers': {'q_itch': '7'},
+          'photo_url': '/me/cases/aaa111bbb222/photo',
+          'consent_training': consent,
+        };
+
+    Future<List<http.Request>> openMyCases(WidgetTester tester, {required int consentStatus}) async {
+      final consentCalls = <http.Request>[];
+      final services = testServices(MockClient((request) async {
+        if (request.url.path == '/me') {
+          return json({'uid': 'uid-1', 'role': 'patient', 'email': 'a@example.com', 'email_verified': true, 'registered': true});
+        }
+        if (request.url.path == '/me/cases') return json({'cases': [caseJson(consent: true)]});
+        if (request.url.path.endsWith('/consent')) {
+          consentCalls.add(request);
+          final training = (jsonDecode(request.body) as Map)['training'] as bool;
+          return consentStatus == 200 ? json(caseJson(consent: training)) : json({'detail': 'oops'}, consentStatus);
+        }
+        return http.Response.bytes(tinyPng, 200, headers: {'content-type': 'image/png'});
+      }));
+      await tester.pumpWidget(testApp(services, const MyCasesScreen()));
+      await settle(tester, 1000);
+      return consentCalls;
+    }
+
+    testWidgets('"Stop using it" calls the consent endpoint and updates the card', (tester) async {
+      phoneScreen(tester);
+      final calls = await openMyCases(tester, consentStatus: 200);
+      expect(find.text(onText), findsOneWidget);
+
+      await tapOn(tester, find.text('Stop using it', skipOffstage: false));
+      await settle(tester, 300);
+
+      expect(calls.single.url.path, '/me/cases/aaa111bbb222/consent');
+      expect(jsonDecode(calls.single.body), {'training': false});
+      expect(find.text(offText, skipOffstage: false), findsOneWidget);
+      expect(find.text('Allow it', skipOffstage: false), findsOneWidget);
+    });
+
+    testWidgets('an error keeps the old value and says so', (tester) async {
+      phoneScreen(tester);
+      await openMyCases(tester, consentStatus: 500);
+
+      await tapOn(tester, find.text('Stop using it', skipOffstage: false));
+      await settle(tester, 300);
+
+      expect(find.text(failed, skipOffstage: false), findsOneWidget);
+      expect(find.text(onText, skipOffstage: false), findsOneWidget);
+      expect(find.text('Stop using it', skipOffstage: false), findsOneWidget);
+    });
+
+    testWidgets('review step: unticked by default, kept after "Change something", sent as yes', (tester) async {
+      phoneScreen(tester);
+      http.Request? sentCase;
+      final services = testServices(MockClient((request) async {
+        if (request.url.path == '/photo-check') return json({'ok': true, 'problems': []});
+        sentCase = request;
+        return json({'case_id': '3c147f88fcab', 'status': 'received'}, 201);
+      }));
+      await tester.pumpWidget(testApp(services, const SendPhotoScreen()));
+      await settle(tester);
+      await tapOn(tester, byKey('choose-photo'));
+      await settle(tester);
+      await tapOn(tester, byKey('review'));
+      await settle(tester);
+
+      Future<void> scrollToConsent() => tester.scrollUntilVisible(find.byKey(const Key('consent-training')), 200,
+          scrollable: find.byType(Scrollable).first);
+      Checkbox box() => tester.widget<Checkbox>(
+          find.descendant(of: byKey('consent-training'), matching: find.byType(Checkbox), skipOffstage: false));
+      await scrollToConsent();
+      expect(find.textContaining('Optional: help improve SkinSort.', findRichText: true, skipOffstage: false),
+          findsOneWidget);
+      expect(box().value, isFalse);
+
+      await tapOn(tester, byKey('consent-training'));
+      expect(box().value, isTrue);
+
+      // back to the form to change an answer, then review again: still ticked
+      await tapOn(tester, byKey('edit'));
+      await settle(tester);
+      await tester.scrollUntilVisible(find.byKey(const Key('q-q_itch')), 300,
+          scrollable: find.byType(Scrollable).first);
+      await tapOn(tester, inside('q-q_itch', '3'));
+      await tapOn(tester, byKey('review'));
+      await settle(tester);
+      await scrollToConsent();
+      expect(box().value, isTrue);
+
+      await tapOn(tester, byKey('send'));
+      await settle(tester);
+      expect(find.text('Thank you, your photo was received'), findsOneWidget);
+      expect(multipart(sentCase!).fields['consent_training'], 'yes');
+      expect(multipart(sentCase!).fields['q_itch'], '3');
     });
   });
 
@@ -242,7 +377,9 @@ void main() {
       expect(find.textContaining('Pain'), findsOneWidget);
       expect(find.textContaining('Reviewed 2 Dec 2026'), findsOneWidget);
       expect(find.byKey(const Key('verify-banner')), findsOneWidget);
-      expect(find.textContaining('contact your doctor or emergency services', skipOffstage: false), findsOneWidget);
+      await tester.scrollUntilVisible(find.textContaining('contact your doctor or emergency services'), 300,
+          scrollable: find.byType(Scrollable).first);
+      expect(find.textContaining('contact your doctor or emergency services'), findsOneWidget);
 
       // nothing on screen gives away the model's tier, its score or a place in the queue
       final shown = tester.widgetList<Text>(find.byType(Text)).map((t) => t.data ?? t.textSpan?.toPlainText() ?? '');

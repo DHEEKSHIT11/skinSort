@@ -166,6 +166,7 @@ input[type="text"], input[type="email"], input[type="password"], input[type="num
 dl.summary { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 1.25rem; margin: 0; }
 dl.summary dt { color: var(--muted); }
 dl.summary dd { margin: 0; font-weight: 600; }
+.mycase-consent { margin: 0.5rem 0 0; color: var(--muted); }
 
 /* home */
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1.5rem; }

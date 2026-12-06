@@ -61,7 +61,7 @@ def add_queue_routes(app: FastAPI, score_photo: Callable[..., Awaitable[Dict[str
                           q_grew: Optional[str] = Form(None), q_hurt: Optional[str] = Form(None),
                           q_changed: Optional[str] = Form(None), q_bleed: Optional[str] = Form(None),
                           q_elevation: Optional[str] = Form(None), sex: Optional[str] = Form(None),
-                          age: Optional[str] = Form(None),
+                          age: Optional[str] = Form(None), consent_training: Optional[str] = Form(None),
                           user: User = Depends(require_user)) -> Dict[str, str]:
         data = await photo.read()
         if len(data) > MAX_PHOTO_BYTES:
@@ -86,7 +86,8 @@ def add_queue_routes(app: FastAPI, score_photo: Callable[..., Awaitable[Dict[str
         photos.save(photo_file, data)
         try:
             store().add_case(Case(case_id, tier, p_urgent, datetime.now(timezone.utc)), scored_by, details,
-                             photo_file, patient_id=patient_id, photo_stats=photo_stats(data))
+                             photo_file, patient_id=patient_id, photo_stats=photo_stats(data),
+                             consent_training=agreed(consent_training))
         except Exception:
             photos.delete(photo_file)
             raise
@@ -163,6 +164,11 @@ def photo_response(app: FastAPI, found: Optional[Dict[str, Any]]) -> Response:
     if data is None:
         raise HTTPException(404, "no photo for this case")
     return Response(content=data, media_type=media_type(found["photo_file"]))
+
+
+def agreed(value: Optional[str]) -> bool:
+    """An opt-in box: only an explicit yes counts; missing or anything else is no."""
+    return str(value or "").strip().lower() in ("yes", "true", "1", "on")
 
 
 def photo_stats(data: bytes) -> Optional[Dict[str, float]]:

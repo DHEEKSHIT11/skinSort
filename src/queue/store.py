@@ -22,7 +22,8 @@ CREATE TABLE IF NOT EXISTS cases (
     details      TEXT NOT NULL DEFAULT '{}',
     photo_file   TEXT,
     patient_id   TEXT,
-    photo_stats  TEXT
+    photo_stats  TEXT,
+    consent_training INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS decisions (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -50,7 +51,8 @@ CREATE INDEX IF NOT EXISTS cases_by_patient ON cases (patient_id);
 CREATE INDEX IF NOT EXISTS devices_by_user ON devices (uid);
 """
 # columns added after the first release: a queue.db from before gets them on open
-ADDED_COLUMNS = [("cases", "patient_id", "TEXT"), ("decisions", "doctor_id", "TEXT"), ("cases", "photo_stats", "TEXT")]
+ADDED_COLUMNS = [("cases", "patient_id", "TEXT"), ("decisions", "doctor_id", "TEXT"), ("cases", "photo_stats", "TEXT"),
+                 ("cases", "consent_training", "INTEGER NOT NULL DEFAULT 0")]
 
 
 def _iso(value: datetime) -> str:
@@ -81,17 +83,19 @@ class CaseStore:
 
     def add_case(self, case: Case, scored_by: str = "model", details: Optional[Dict[str, Any]] = None,
                  photo_file: Optional[str] = None, patient_id: Optional[str] = None,
-                 photo_stats: Optional[Dict[str, float]] = None) -> None:
+                 photo_stats: Optional[Dict[str, float]] = None, consent_training: bool = False) -> None:
         """details = the patient's answers, sex and age; photo_file = the name of the saved photo;
         patient_id = the signed-in patient's Firebase uid (None for the anonymous web form);
-        photo_stats = brightness, contrast, sharpness... of the photo, for drift monitoring (src/monitoring)."""
+        photo_stats = brightness, contrast, sharpness... of the photo, for drift monitoring (src/monitoring);
+        consent_training = the patient allowed this case (photo + answers, no name) to be used for training."""
         try:
             with self._lock, self._db:
                 self._db.execute(
                     "INSERT INTO cases (case_id, tier, p_urgent, submitted_at, scored_by, details, photo_file, "
-                    "patient_id, photo_stats) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "patient_id, photo_stats, consent_training) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (case.case_id, case.tier, case.p_urgent, _iso(case.submitted_at), scored_by,
-                     json.dumps(details or {}), photo_file, patient_id, json.dumps(photo_stats or {})))
+                     json.dumps(details or {}), photo_file, patient_id, json.dumps(photo_stats or {}),
+                     int(bool(consent_training))))
         except sqlite3.IntegrityError as exc:
             raise ValueError(f"case {case.case_id} already exists") from exc
 
@@ -108,7 +112,15 @@ class CaseStore:
         found = dict(row)
         found["details"] = json.loads(found["details"])
         found["photo_stats"] = json.loads(found.get("photo_stats") or "{}")
+        found["consent_training"] = bool(found.get("consent_training"))
         return found
+
+    def set_training_consent(self, case_id: str, allowed: bool) -> bool:
+        """The patient changes their mind; False if there is no such case. Applies to every later export."""
+        with self._lock, self._db:
+            changed = self._db.execute("UPDATE cases SET consent_training = ? WHERE case_id = ?",
+                                       (int(bool(allowed)), case_id)).rowcount
+        return changed == 1
 
     def cases_for_patient(self, patient_id: str) -> List[Dict[str, Any]]:
         """One patient's cases, newest first."""

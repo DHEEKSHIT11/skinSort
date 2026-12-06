@@ -129,6 +129,64 @@ void main() {
     expect(parts.files['photo']!.$2, tinyPng);
   });
 
+  group('training consent', () {
+    test('consent_training=yes is sent only when the patient ticked the box', () async {
+      final sent = <http.Request>[];
+      final (api, _) = client((request) async {
+        sent.add(request);
+        return json({'case_id': 'c${sent.length}', 'status': 'received'}, 201);
+      });
+      await api.sendCase(CaseDraft(photo: tinyPng, filename: 'a.png', answers: const {}));
+      await api.sendCase(CaseDraft(photo: tinyPng, filename: 'b.png', answers: const {}, consentTraining: true));
+
+      expect(multipart(sent[0]).fields.containsKey('consent_training'), isFalse); // left out: "no"
+      expect(multipart(sent[1]).fields['consent_training'], 'yes');
+    });
+
+    test('POST /me/cases/{id}/consent with {"training": ...} returns the updated case', () async {
+      late http.Request sent;
+      final (api, _) = client((request) async {
+        sent = request;
+        return json({
+          'case_id': 'aaa111bbb222',
+          'submitted_at': '2026-12-05T10:02:11+00:00',
+          'status': 'waiting',
+          'reviewed_at': null,
+          'answers': {'q_itch': '7'},
+          'photo_url': '/me/cases/aaa111bbb222/photo',
+          'consent_training': false,
+        });
+      });
+
+      final updated = await api.setTrainingConsent('aaa111bbb222', training: false);
+
+      expect(sent.method, 'POST');
+      expect(sent.url.toString(), 'http://api.test/me/cases/aaa111bbb222/consent');
+      expect(sent.headers['Authorization'], 'Bearer token-1');
+      expect(sent.headers['content-type'], startsWith('application/json'));
+      expect(jsonDecode(sent.body), {'training': false});
+      expect(updated.consentTraining, isFalse);
+      expect(updated.caseId, 'aaa111bbb222');
+    });
+
+    test('someone else\'s case: 404', () async {
+      final (api, _) = client((_) async => json({'detail': 'no case x'}, 404));
+      await expectLater(api.setTrainingConsent('x', training: true),
+          throwsA(isA<ApiException>().having((e) => e.statusCode, 'statusCode', 404)));
+    });
+
+    test('GET /me/cases reads consent_training (missing means no)', () async {
+      final (api, _) = client((_) async => json({
+            'cases': [
+              {'case_id': 'a', 'submitted_at': '2026-12-05T10:00:00+00:00', 'status': 'waiting', 'answers': {}, 'consent_training': true},
+              {'case_id': 'b', 'submitted_at': '2026-12-04T10:00:00+00:00', 'status': 'waiting', 'answers': {}},
+            ]
+          }));
+      final cases = await api.myCases();
+      expect([for (final c in cases) c.consentTraining], [true, false]);
+    });
+  });
+
   test('422 and other errors carry the status and detail', () async {
     final (api, _) = client((_) async => json({'detail': 'q_itch must be 0-10'}, 422));
     await expectLater(

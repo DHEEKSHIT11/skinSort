@@ -10,11 +10,27 @@ import 'common.dart';
 /// One case in My cases: the photo, the status (waiting / reviewed), when it was sent and
 /// reviewed, its reference and the answers. Never a tier, a score or a place in the queue.
 class CaseCard extends StatelessWidget {
-  const CaseCard({super.key, required this.item, required this.photo, this.onOpenPhoto, this.now});
+  const CaseCard({
+    super.key,
+    required this.item,
+    required this.photo,
+    this.onOpenPhoto,
+    this.onToggleConsent,
+    this.consentBusy = false,
+    this.consentError = false,
+    this.now,
+  });
 
   final PatientCase item;
   final Future<Uint8List?> photo;
   final void Function(Uint8List bytes)? onOpenPhoto;
+
+  /// "Stop using it" / "Allow it": change the consent to use this case for training.
+  final VoidCallback? onToggleConsent;
+  final bool consentBusy;
+
+  /// The last change failed; the old value is still shown.
+  final bool consentError;
 
   /// For tests: what "today" is.
   final DateTime? now;
@@ -74,6 +90,16 @@ class CaseCard extends StatelessWidget {
                     const SizedBox(height: 6),
                     Text('No answers given.', style: small),
                   ],
+                  const SizedBox(height: 12),
+                  const Divider(),
+                  const SizedBox(height: 8),
+                  _Consent(
+                    caseId: item.caseId,
+                    on: item.consentTraining,
+                    busy: consentBusy,
+                    error: consentError,
+                    onToggle: onToggleConsent,
+                  ),
                 ]),
               ),
             ),
@@ -81,6 +107,60 @@ class CaseCard extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Whether the case may be used to improve SkinSort, and the button to change it.
+class _Consent extends StatelessWidget {
+  const _Consent({required this.caseId, required this.on, required this.busy, required this.error, this.onToggle});
+
+  final String caseId;
+  final bool on;
+  final bool busy;
+  final bool error;
+  final VoidCallback? onToggle;
+
+  static const onText = 'You allow this case to be used to improve SkinSort (without your name or e-mail).';
+  static const offText = 'This case is not used to improve SkinSort.';
+  static const errorText = 'Could not change that setting. Please try again.';
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: const EdgeInsets.only(top: 1),
+        child: Icon(on ? Icons.volunteer_activism_outlined : Icons.lock_outline_rounded,
+            size: 17, color: on ? SkinColors.primary : SkinColors.muted),
+      ),
+      const SizedBox(width: 8),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(on ? onText : offText,
+              key: Key('consent-text-$caseId'),
+              style: const TextStyle(fontSize: 13.5, height: 1.4, color: SkinColors.muted)),
+          Row(children: [
+            TextButton(
+              key: Key('consent-toggle-$caseId'),
+              onPressed: busy ? null : onToggle,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                minimumSize: const Size(0, 36),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+              ),
+              child: Text(on ? 'Stop using it' : 'Allow it'),
+            ),
+            if (busy) ...[
+              const SizedBox(width: 8),
+              const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+            ],
+          ]),
+          if (error)
+            const Text(errorText,
+                style: TextStyle(fontSize: 13.5, height: 1.4, color: SkinColors.bad, fontWeight: FontWeight.w600)),
+        ]),
+      ),
+    ]);
   }
 }
 

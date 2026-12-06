@@ -76,6 +76,7 @@ the session in the browser and sends the same bearer token. `/submit` needs a si
 | `GET /me/cases` | required | My cases, newest first |
 | `GET /me/cases/{case_id}` | required | One of my cases |
 | `GET /me/cases/{case_id}/photo` | required | The photo of one of my cases (image bytes) |
+| `POST /me/cases/{case_id}/consent` | required | Allow or stop using one of my cases for training: `{"training": true}` or `{"training": false}` |
 
 ### `POST /photo-check`
 
@@ -105,6 +106,7 @@ Multipart form fields:
 | `q_elevation` | `"yes"`, `"no"`, or empty | Is it raised above the skin? |
 | `sex` | `"female"`, `"male"`, or empty | Optional |
 | `age` | `"0"` … `"120"`, or empty | Optional, in years |
+| `consent_training` | `"yes"`, or leave it out | Optional opt-in: the patient allows this case to be used to train the model, without name or e-mail. Show it unticked by default; anything but `"yes"` counts as no |
 
 Response **201**:
 
@@ -147,10 +149,14 @@ Body: `{"token": "<FCM registration token>", "platform": "android" | "ios" | "we
 {"cases": [{"case_id": "3c147f88fcab", "submitted_at": "2026-12-05T10:02:11+00:00",
             "status": "waiting", "reviewed_at": null,
             "answers": {"q_itch": "7", "q_grew": "yes", "sex": "female", "age": "34"},
-            "photo_url": "/me/cases/3c147f88fcab/photo"}]}
+            "photo_url": "/me/cases/3c147f88fcab/photo", "consent_training": false}]}
 ```
 
 - `status` is `"waiting"` until a dermatologist decides, then `"reviewed"` with `reviewed_at` set.
+- `consent_training` is the patient's current choice about training. Change it with
+  `POST /me/cases/{case_id}/consent` and body `{"training": true}` or `{"training": false}`. The
+  response is the updated case. The patient can change it at any time, and later training exports
+  follow the current value.
 - `GET /me/cases/{case_id}` returns one of these objects.
 - Another patient's case returns **404**, the same as a case that doesn't exist.
 

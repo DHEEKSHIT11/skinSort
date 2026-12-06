@@ -137,7 +137,8 @@ def test_patients_see_only_their_own_cases_and_only_the_status(api):
     theirs = c.post("/cases", files=PHOTO, headers=bearer(OTHER_PATIENT)).json()["case_id"]
     listed = c.get("/me/cases", headers=bearer(PATIENT)).json()["cases"]
     assert [x["case_id"] for x in listed] == [mine]
-    assert set(listed[0]) == {"case_id", "submitted_at", "status", "reviewed_at", "answers", "photo_url"}
+    assert set(listed[0]) == {"case_id", "submitted_at", "status", "reviewed_at", "answers", "photo_url",
+                              "consent_training"}
     assert listed[0]["status"] == "waiting" and listed[0]["answers"] == {"q_hurt": "3"}
     assert c.get(f"/me/cases/{theirs}", headers=bearer(PATIENT)).status_code == 404
     assert c.get(f"/me/cases/{theirs}/photo", headers=bearer(PATIENT)).status_code == 404
@@ -228,3 +229,27 @@ def test_login_page_uses_firebase_only_when_it_is_set_up(api, monkeypatch):
     monkeypatch.setenv("FIREBASE_PROJECT_ID", "skinsort-test")
     page = client(api).get("/login").text
     assert '"apiKey": "AIza-public-key"' in page and "/session" in page
+
+
+# ---- consent to use a case for training (opt-in, withdrawable) ----
+
+def test_training_consent_is_off_unless_the_patient_ticks_the_box(api):
+    c = client(api)
+    unticked = c.post("/cases", files=PHOTO, headers=bearer(PATIENT)).json()["case_id"]
+    other_text = c.post("/cases", files=PHOTO, data={"consent_training": "maybe"}, headers=bearer(PATIENT)).json()["case_id"]
+    ticked = c.post("/cases", files=PHOTO, data={"consent_training": "yes"}, headers=bearer(PATIENT)).json()["case_id"]
+    store = api.state.queue_store
+    assert [store.get_case(x)["consent_training"] for x in (unticked, other_text, ticked)] == [False, False, True]
+    assert c.get(f"/me/cases/{ticked}", headers=bearer(PATIENT)).json()["consent_training"] is True
+
+
+def test_a_patient_can_withdraw_and_give_consent_again_but_only_for_their_own_cases(api):
+    c = client(api)
+    case_id = c.post("/cases", files=PHOTO, data={"consent_training": "yes"}, headers=bearer(PATIENT)).json()["case_id"]
+    r = c.post(f"/me/cases/{case_id}/consent", json={"training": False}, headers=bearer(PATIENT))
+    assert r.status_code == 200 and r.json()["consent_training"] is False
+    assert api.state.queue_store.get_case(case_id)["consent_training"] is False
+    assert c.post(f"/me/cases/{case_id}/consent", json={"training": True}, headers=bearer(OTHER_PATIENT)).status_code == 404
+    assert c.post(f"/me/cases/{case_id}/consent", json={"training": True}).status_code == 401
+    assert c.post(f"/me/cases/{case_id}/consent", json={"training": "perhaps"}, headers=bearer(PATIENT)).status_code == 422
+    assert api.state.queue_store.get_case(case_id)["consent_training"] is False
