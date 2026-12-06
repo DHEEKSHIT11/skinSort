@@ -273,7 +273,7 @@ flowchart TD
 
 **Setting it up from scratch, verifying it, rollback, privacy and compliance, and the video walkthrough: [docs/deployment.md](docs/deployment.md).** One command creates the cloud side: `deploy/setup_gcp.sh`.
 
-Live since 2026-11-15: three green CD runs on `main` deployed v1–v3 ([evidence](docs/model_pipeline_evidence.md)). Image backbones need a GPU and are trained on the GCP VM, not in GitHub Actions; the CD downloads them from `gs://skinsort-data-asdr/models/backbones/`. With `main` protected and the deploy waiting for approval, nothing reaches the live site without passing CI and a human sign-off. The site: https://skinsortapp.web.app (Firebase Hosting in front of Cloud Run).
+Live since 2026-11-15: three green CD runs on `main` deployed v1–v3. Since 2026-12-05 the pipeline also deploys to Cloud Run on every merge, and on 2026-12-06 a drift-triggered retrain deployed v24 with no human step ([evidence](docs/model_pipeline_evidence.md)). Image backbones need a GPU and are trained on the GCP VM, not in GitHub Actions; the CD downloads them from `gs://skinsort-data-asdr/models/backbones/`. With `main` protected and the deploy waiting for approval, nothing reaches the live site without passing CI and a human sign-off. The site: https://skinsortapp.web.app (Firebase Hosting in front of Cloud Run).
 
 ---
 

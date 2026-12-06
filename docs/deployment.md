@@ -207,6 +207,13 @@ When a threshold is crossed:
 
 A retrain is not triggered again within 7 days (`cooldown_days`).
 
+**What retraining learns from.** A drift- or decay-triggered retrain uses the **latest DVC data
+version**: the same pipeline and data as a normal run, plus any new data version the data pipeline
+has published. It does **not** yet learn from new patient cases. Feeding back
+dermatologist-reviewed cases, only where the patient opted in, is designed but not built (section 10
+explains why). So retraining guarantees an up-to-date, validated model on the current data, and
+never deploys a worse one. It cannot fix drift that only new labelled data would fix.
+
 Every run also writes its numbers to Cloud Monitoring (`custom.googleapis.com/skinsort/*`), so the
 dashboard charts drift and decay over time. The report is attached to the Actions run.
 

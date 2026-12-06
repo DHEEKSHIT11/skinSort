@@ -3,7 +3,65 @@
 What the CI/CD pipeline produced on GitHub and Google Cloud (assignment §2.6, §7, §8.7). The code and the
 reasoning are in [model_pipeline_report.md](model_pipeline_report.md); charts in [figures/](figures/README.md).
 
-## CD runs on `main` (`.github/workflows/model-pipeline-cd.yml`)
+## Deployment, monitoring and automatic retraining (December 2026)
+
+The live service is Cloud Run `skinsort` (us-central1), behind https://skinsortapp.web.app. How it
+is set up and deployed: [deployment.md](deployment.md).
+
+### Deploys by the pipeline (job `deploy`, `deploy/deploy.sh`)
+
+Each deploy follows the same steps: a revision with no traffic, the smoke test (`src/serving/smoke.py`:
+the model loads and scores a photo, pages, sign-in rules), the switch, then a check of the public
+address with rollback on failure.
+
+| Date (UTC) | Trigger | Commit | Run | Result |
+|---|---|---|---|---|
+| 2026-12-05 23:56 | CI passed after the merge of PR #26 | `f6f662e` | [47585097280](https://github.com/DHEEKSHIT11/skinSort/actions/runs/47585097280) | success: `v22`, deploy approved by the reviewer, revision `skinsort-00002-paj` |
+| 2026-12-06 01:08 | CI passed after the merge of PR #27 | `8a5318c` | [47591494411](https://github.com/DHEEKSHIT11/skinSort/actions/runs/47591494411) | success: `v23`, the first deploy through `deploy/deploy.sh`, revision `skinsort-00004-noz` |
+| 2026-12-06 19:41 | **started by the monitoring workflow** (simulated drift, below) | `f2877ca` | [47693015888](https://github.com/DHEEKSHIT11/skinSort/actions/runs/47693015888) | success: retrained, gates passed, `v24` deployed **automatically, no approval**, revision `skinsort-00006-hel` |
+
+### Automatic retraining, end to end (2026-12-06)
+
+1. [Monitoring run 47692976431](https://github.com/DHEEKSHIT11/skinSort/actions/runs/47692976431) was started by hand with `simulate = drift`, i.e. made-up
+   cases sampled from the training photos and then shifted (`src/monitoring/simulate.py`). The real
+   check decided **retrain**: "data drift in brightness (PSI 2.96), q_bleed (PSI 0.50), q_changed
+   (PSI 1.08), q_hurt (PSI 0.83)". It wrote 9 simulated metrics to Cloud Monitoring, posted "Retraining
+   triggered" to Slack and started `model-pipeline-cd`.
+2. [Pipeline run 47693015888](https://github.com/DHEEKSHIT11/skinSort/actions/runs/47693015888) was started by that workflow (`workflow_dispatch`, 19:41:47 UTC).
+   It ran: CI gate → latest DVC data → train, validate, bias check, select, registry gate → compare
+   with the deployed model → push `v24` → deploy without traffic → smoke test → switch → public check.
+3. Afterwards, `python -m src.serving.smoke https://skinsortapp.web.app`: all checks passed.
+
+Retraining uses the **latest DVC data version**, not new patient data. Feeding back
+dermatologist-reviewed cases (opt-in consent per case) is designed but not built yet: see
+[deployment.md, section 10](deployment.md#10-privacy-and-compliance).
+
+### Daily checks on the live queue
+
+| Date (UTC) | Trigger | Run | Result |
+|---|---|---|---|
+| 2026-12-06 01:13 | manual | [47591974540](https://github.com/DHEEKSHIT11/skinSort/actions/runs/47591974540) | `not-enough-data` (too few cases); nothing triggered; metrics written |
+| 2026-12-06 21:03 | **schedule** (daily) | [47701471081](https://github.com/DHEEKSHIT11/skinSort/actions/runs/47701471081) | `not-enough-data`: 4 cases and 4 decisions in the window (minimum 30 / 20); nothing triggered; 7 metrics written |
+
+### Cloud Monitoring (`deploy/setup_monitoring.sh`, `monitoring/cloud/`)
+
+- **Uptime check "SkinSort site":** `/health` on https://skinsortapp.web.app every 5 minutes from several
+  regions. It must contain `"model_loaded":true`.
+- **Alert policies, by e-mail:** site down or model not loaded; more than 5 server errors in 5 minutes;
+  p95 latency above 15 s for 10 minutes; model needs retraining.
+- **Dashboard "SkinSort":**
+  - requests, latency, errors, instances, memory and uptime;
+  - drift, decay and retraining charts from the daily check;
+  - a simulated day of history (25 points per chart), shown as "(simulated)" lines.
+
+### Safeguards
+
+- **`main` is protected:** pull requests only, and `model tests` and `data pipeline tests` must pass.
+- **The deploy pipeline's CI gate** stops before anything is published if any CI run on the commit failed.
+- **Deploy approval:** a required reviewer was on for the deploys of `v22`, and switched off on
+  2026-12-06 for fully automatic deploys (`deploy/approval.sh on|off`).
+
+## Earlier CD runs on `main` (November 2026, before the deploy job)
 
 | Date (UTC) | Trigger | Commit | Run | Result |
 |---|---|---|---|---|
