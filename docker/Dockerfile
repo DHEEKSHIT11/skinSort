@@ -10,7 +10,7 @@
 #          are mounted (docker-compose.yml). The image backbones are trained in the same image on a
 #          GPU machine (CUDA PyTorch build arg, docker-compose profile "gpu"):
 #   docker build -f docker/Dockerfile --target trainer \
-#       --build-arg TORCH_INDEX=https://download.pytorch.org/whl/<cuda version, e.g. cu128> -t skinsort-trainer-gpu .
+#       --build-arg TORCH_INDEX=https://download.pytorch.org/whl/<cuda version, e.g. cu132 (torch 2.15.0 has cu132 / cu134 wheels)> -t skinsort-trainer-gpu .
 #   docker run --gpus all --shm-size=2g -v "$PWD:$PWD" -w "$PWD" skinsort-trainer-gpu src.training.train
 # serving: FastAPI /triage with the exported Production model baked in
 #          (models/triage_model, made by `python -m src.training.registry export`).

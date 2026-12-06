@@ -22,7 +22,8 @@ from typing import Dict, List, Optional, Tuple
 
 import requests
 
-ICONS = {"success": ":white_check_mark:", "failure": ":rotating_light:", "bias-alert": ":warning:"}
+ICONS = {"success": ":white_check_mark:", "failure": ":rotating_light:", "bias-alert": ":warning:",
+         "retrain": ":arrows_counterclockwise:", "drift-warning": ":chart_with_downwards_trend:"}
 
 
 def build_message(status: str, title: str, summary_path: Optional[Path], details: str = "") -> Tuple[str, str]:
@@ -99,7 +100,7 @@ def send(title: str, body: str, status: str = "info") -> Dict[str, bool]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Send a model pipeline notification (Slack / email)")
-    parser.add_argument("--status", required=True, help="success / failure / bias-alert")
+    parser.add_argument("--status", required=True, help="success / failure / bias-alert / retrain / drift-warning")
     parser.add_argument("--title", default="model pipeline")
     parser.add_argument("--summary", type=Path, default=Path("outputs/pipeline_summary.json"))
     parser.add_argument("--details", default="")

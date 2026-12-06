@@ -1,0 +1,486 @@
+{
+ "displayName": "SkinSort",
+ "mosaicLayout": {
+  "columns": 12,
+  "tiles": [
+   {
+    "xPos": 0,
+    "yPos": 0,
+    "width": 12,
+    "height": 2,
+    "widget": {
+     "title": "SkinSort",
+     "text": {
+      "format": "MARKDOWN",
+      "content": "**Service** (top): Cloud Run `__SERVICE__` behind https://skinsortapp.web.app. **Model** (bottom): the daily check (`.github/workflows/model-monitoring.yml`) writes drift and decay numbers; `retrain_needed = 1` means it started retraining. Thresholds: `configs/monitoring.yaml`."
+     }
+    }
+   },
+   {
+    "xPos": 0,
+    "yPos": 2,
+    "width": 4,
+    "height": 4,
+    "widget": {
+     "title": "Requests per second by response class",
+     "xyChart": {
+      "dataSets": [
+       {
+        "timeSeriesQuery": {
+         "timeSeriesFilter": {
+          "filter": "metric.type=\"run.googleapis.com/request_count\" AND resource.type=\"cloud_run_revision\" AND resource.label.service_name=\"__SERVICE__\"",
+          "aggregation": {
+           "alignmentPeriod": "60s",
+           "perSeriesAligner": "ALIGN_RATE",
+           "crossSeriesReducer": "REDUCE_SUM",
+           "groupByFields": [
+            "metric.label.response_code_class"
+           ]
+          }
+         }
+        },
+        "plotType": "LINE",
+        "legendTemplate": "${metric.label.response_code_class}",
+        "targetAxis": "Y1"
+       }
+      ],
+      "timeshiftDuration": "0s",
+      "yAxis": {
+       "label": "",
+       "scale": "LINEAR"
+      }
+     }
+    }
+   },
+   {
+    "xPos": 4,
+    "yPos": 2,
+    "width": 4,
+    "height": 4,
+    "widget": {
+     "title": "Response time p50 / p95 (ms)",
+     "xyChart": {
+      "dataSets": [
+       {
+        "timeSeriesQuery": {
+         "timeSeriesFilter": {
+          "filter": "metric.type=\"run.googleapis.com/request_latencies\" AND resource.type=\"cloud_run_revision\" AND resource.label.service_name=\"__SERVICE__\"",
+          "aggregation": {
+           "alignmentPeriod": "60s",
+           "perSeriesAligner": "ALIGN_PERCENTILE_50",
+           "crossSeriesReducer": "REDUCE_MAX"
+          }
+         }
+        },
+        "plotType": "LINE",
+        "legendTemplate": "p50",
+        "targetAxis": "Y1"
+       },
+       {
+        "timeSeriesQuery": {
+         "timeSeriesFilter": {
+          "filter": "metric.type=\"run.googleapis.com/request_latencies\" AND resource.type=\"cloud_run_revision\" AND resource.label.service_name=\"__SERVICE__\"",
+          "aggregation": {
+           "alignmentPeriod": "60s",
+           "perSeriesAligner": "ALIGN_PERCENTILE_95",
+           "crossSeriesReducer": "REDUCE_MAX"
+          }
+         }
+        },
+        "plotType": "LINE",
+        "legendTemplate": "p95",
+        "targetAxis": "Y1"
+       }
+      ],
+      "timeshiftDuration": "0s",
+      "yAxis": {
+       "label": "",
+       "scale": "LINEAR"
+      },
+      "thresholds": [
+       {
+        "value": 15000,
+        "targetAxis": "Y1"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "xPos": 8,
+    "yPos": 2,
+    "width": 4,
+    "height": 4,
+    "widget": {
+     "title": "Server errors (5xx) per 5 min",
+     "xyChart": {
+      "dataSets": [
+       {
+        "timeSeriesQuery": {
+         "timeSeriesFilter": {
+          "filter": "metric.type=\"run.googleapis.com/request_count\" AND resource.type=\"cloud_run_revision\" AND resource.label.service_name=\"__SERVICE__\" AND metric.label.response_code_class=\"5xx\"",
+          "aggregation": {
+           "alignmentPeriod": "300s",
+           "perSeriesAligner": "ALIGN_DELTA",
+           "crossSeriesReducer": "REDUCE_SUM"
+          }
+         }
+        },
+        "plotType": "STACKED_BAR",
+        "legendTemplate": "5xx",
+        "targetAxis": "Y1"
+       }
+      ],
+      "timeshiftDuration": "0s",
+      "yAxis": {
+       "label": "",
+       "scale": "LINEAR"
+      },
+      "thresholds": [
+       {
+        "value": 5,
+        "targetAxis": "Y1"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "xPos": 0,
+    "yPos": 6,
+    "width": 4,
+    "height": 4,
+    "widget": {
+     "title": "Running instances",
+     "xyChart": {
+      "dataSets": [
+       {
+        "timeSeriesQuery": {
+         "timeSeriesFilter": {
+          "filter": "metric.type=\"run.googleapis.com/container/instance_count\" AND resource.type=\"cloud_run_revision\" AND resource.label.service_name=\"__SERVICE__\"",
+          "aggregation": {
+           "alignmentPeriod": "60s",
+           "perSeriesAligner": "ALIGN_MAX",
+           "crossSeriesReducer": "REDUCE_SUM",
+           "groupByFields": [
+            "metric.label.state"
+           ]
+          }
+         }
+        },
+        "plotType": "LINE",
+        "legendTemplate": "${metric.label.state}",
+        "targetAxis": "Y1"
+       }
+      ],
+      "timeshiftDuration": "0s",
+      "yAxis": {
+       "label": "",
+       "scale": "LINEAR"
+      }
+     }
+    }
+   },
+   {
+    "xPos": 4,
+    "yPos": 6,
+    "width": 4,
+    "height": 4,
+    "widget": {
+     "title": "Memory used (p95 share of the limit)",
+     "xyChart": {
+      "dataSets": [
+       {
+        "timeSeriesQuery": {
+         "timeSeriesFilter": {
+          "filter": "metric.type=\"run.googleapis.com/container/memory/utilizations\" AND resource.type=\"cloud_run_revision\" AND resource.label.service_name=\"__SERVICE__\"",
+          "aggregation": {
+           "alignmentPeriod": "60s",
+           "perSeriesAligner": "ALIGN_PERCENTILE_95",
+           "crossSeriesReducer": "REDUCE_MAX"
+          }
+         }
+        },
+        "plotType": "LINE",
+        "legendTemplate": "memory",
+        "targetAxis": "Y1"
+       }
+      ],
+      "timeshiftDuration": "0s",
+      "yAxis": {
+       "label": "",
+       "scale": "LINEAR"
+      }
+     }
+    }
+   },
+   {
+    "xPos": 8,
+    "yPos": 6,
+    "width": 4,
+    "height": 4,
+    "widget": {
+     "title": "Uptime check passing (share of regions)",
+     "xyChart": {
+      "dataSets": [
+       {
+        "timeSeriesQuery": {
+         "timeSeriesFilter": {
+          "filter": "metric.type=\"monitoring.googleapis.com/uptime_check/check_passed\" AND resource.type=\"uptime_url\"",
+          "aggregation": {
+           "alignmentPeriod": "300s",
+           "perSeriesAligner": "ALIGN_FRACTION_TRUE",
+           "crossSeriesReducer": "REDUCE_MEAN"
+          }
+         }
+        },
+        "plotType": "LINE",
+        "legendTemplate": "passing",
+        "targetAxis": "Y1"
+       }
+      ],
+      "timeshiftDuration": "0s",
+      "yAxis": {
+       "label": "",
+       "scale": "LINEAR"
+      }
+     }
+    }
+   },
+   {
+    "xPos": 0,
+    "yPos": 10,
+    "width": 4,
+    "height": 4,
+    "widget": {
+     "title": "Data drift: largest input PSI (0.25 = drift)",
+     "xyChart": {
+      "dataSets": [
+       {
+        "timeSeriesQuery": {
+         "timeSeriesFilter": {
+          "filter": "metric.type=\"custom.googleapis.com/skinsort/max_input_psi\" AND resource.type=\"global\"",
+          "aggregation": {
+           "alignmentPeriod": "3600s",
+           "perSeriesAligner": "ALIGN_MAX"
+          }
+         }
+        },
+        "plotType": "LINE",
+        "legendTemplate": "max PSI",
+        "targetAxis": "Y1"
+       },
+       {
+        "timeSeriesQuery": {
+         "timeSeriesFilter": {
+          "filter": "metric.type=\"custom.googleapis.com/skinsort/drifted_inputs\" AND resource.type=\"global\"",
+          "aggregation": {
+           "alignmentPeriod": "3600s",
+           "perSeriesAligner": "ALIGN_MAX"
+          }
+         }
+        },
+        "plotType": "LINE",
+        "legendTemplate": "drifted inputs",
+        "targetAxis": "Y1"
+       }
+      ],
+      "timeshiftDuration": "0s",
+      "yAxis": {
+       "label": "",
+       "scale": "LINEAR"
+      },
+      "thresholds": [
+       {
+        "value": 0.25,
+        "targetAxis": "Y1"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "xPos": 4,
+    "yPos": 10,
+    "width": 4,
+    "height": 4,
+    "widget": {
+     "title": "Model decay: urgent recall, precision, override rate",
+     "xyChart": {
+      "dataSets": [
+       {
+        "timeSeriesQuery": {
+         "timeSeriesFilter": {
+          "filter": "metric.type=\"custom.googleapis.com/skinsort/urgent_recall\" AND resource.type=\"global\"",
+          "aggregation": {
+           "alignmentPeriod": "3600s",
+           "perSeriesAligner": "ALIGN_MAX"
+          }
+         }
+        },
+        "plotType": "LINE",
+        "legendTemplate": "urgent recall",
+        "targetAxis": "Y1"
+       },
+       {
+        "timeSeriesQuery": {
+         "timeSeriesFilter": {
+          "filter": "metric.type=\"custom.googleapis.com/skinsort/urgent_precision\" AND resource.type=\"global\"",
+          "aggregation": {
+           "alignmentPeriod": "3600s",
+           "perSeriesAligner": "ALIGN_MAX"
+          }
+         }
+        },
+        "plotType": "LINE",
+        "legendTemplate": "urgent precision",
+        "targetAxis": "Y1"
+       },
+       {
+        "timeSeriesQuery": {
+         "timeSeriesFilter": {
+          "filter": "metric.type=\"custom.googleapis.com/skinsort/override_rate\" AND resource.type=\"global\"",
+          "aggregation": {
+           "alignmentPeriod": "3600s",
+           "perSeriesAligner": "ALIGN_MAX"
+          }
+         }
+        },
+        "plotType": "LINE",
+        "legendTemplate": "override rate",
+        "targetAxis": "Y1"
+       }
+      ],
+      "timeshiftDuration": "0s",
+      "yAxis": {
+       "label": "",
+       "scale": "LINEAR"
+      },
+      "thresholds": [
+       {
+        "value": 0.7,
+        "targetAxis": "Y1"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "xPos": 8,
+    "yPos": 10,
+    "width": 4,
+    "height": 4,
+    "widget": {
+     "title": "Prediction drift: urgent share minus validation share",
+     "xyChart": {
+      "dataSets": [
+       {
+        "timeSeriesQuery": {
+         "timeSeriesFilter": {
+          "filter": "metric.type=\"custom.googleapis.com/skinsort/urgent_share_shift\" AND resource.type=\"global\"",
+          "aggregation": {
+           "alignmentPeriod": "3600s",
+           "perSeriesAligner": "ALIGN_MAX"
+          }
+         }
+        },
+        "plotType": "LINE",
+        "legendTemplate": "shift",
+        "targetAxis": "Y1"
+       }
+      ],
+      "timeshiftDuration": "0s",
+      "yAxis": {
+       "label": "",
+       "scale": "LINEAR"
+      },
+      "thresholds": [
+       {
+        "value": 0.2,
+        "targetAxis": "Y1"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "xPos": 0,
+    "yPos": 14,
+    "width": 4,
+    "height": 4,
+    "widget": {
+     "title": "Cases and decisions in the 30-day window",
+     "xyChart": {
+      "dataSets": [
+       {
+        "timeSeriesQuery": {
+         "timeSeriesFilter": {
+          "filter": "metric.type=\"custom.googleapis.com/skinsort/cases_in_window\" AND resource.type=\"global\"",
+          "aggregation": {
+           "alignmentPeriod": "3600s",
+           "perSeriesAligner": "ALIGN_MAX"
+          }
+         }
+        },
+        "plotType": "LINE",
+        "legendTemplate": "cases",
+        "targetAxis": "Y1"
+       },
+       {
+        "timeSeriesQuery": {
+         "timeSeriesFilter": {
+          "filter": "metric.type=\"custom.googleapis.com/skinsort/decisions_in_window\" AND resource.type=\"global\"",
+          "aggregation": {
+           "alignmentPeriod": "3600s",
+           "perSeriesAligner": "ALIGN_MAX"
+          }
+         }
+        },
+        "plotType": "LINE",
+        "legendTemplate": "decisions",
+        "targetAxis": "Y1"
+       }
+      ],
+      "timeshiftDuration": "0s",
+      "yAxis": {
+       "label": "",
+       "scale": "LINEAR"
+      }
+     }
+    }
+   },
+   {
+    "xPos": 4,
+    "yPos": 14,
+    "width": 4,
+    "height": 4,
+    "widget": {
+     "title": "Retraining triggered (1 = yes)",
+     "xyChart": {
+      "dataSets": [
+       {
+        "timeSeriesQuery": {
+         "timeSeriesFilter": {
+          "filter": "metric.type=\"custom.googleapis.com/skinsort/retrain_needed\" AND resource.type=\"global\"",
+          "aggregation": {
+           "alignmentPeriod": "3600s",
+           "perSeriesAligner": "ALIGN_MAX"
+          }
+         }
+        },
+        "plotType": "LINE",
+        "legendTemplate": "retrain needed",
+        "targetAxis": "Y1"
+       }
+      ],
+      "timeshiftDuration": "0s",
+      "yAxis": {
+       "label": "",
+       "scale": "LINEAR"
+      }
+     }
+    }
+   }
+  ]
+ }
+}

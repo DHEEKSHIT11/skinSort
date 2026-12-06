@@ -39,9 +39,10 @@ def store(request):
     return request.param()
 
 
-def add(store, case_id, tier="priority", p=0.1, minutes=0, patient=None, scored_by="model", details=None):
+def add(store, case_id, tier="priority", p=0.1, minutes=0, patient=None, scored_by="model", details=None,
+        stats=None):
     store.add_case(Case(case_id, tier, p, NOW + timedelta(minutes=minutes)), scored_by, details or {},
-                   f"{case_id}.jpg", patient_id=patient)
+                   f"{case_id}.jpg", patient_id=patient, photo_stats=stats)
 
 
 def test_a_case_round_trips(store):
@@ -49,10 +50,27 @@ def test_a_case_round_trips(store):
     found = store.get_case("c1")
     assert found == {"case_id": "c1", "tier": "urgent", "p_urgent": 0.42, "submitted_at": NOW.isoformat(),
                      "scored_by": "model", "status": "open", "details": {"q_itch": "7", "sex": "female"},
-                     "photo_file": "c1.jpg", "patient_id": "pat-1", "decided_at": None}
+                     "photo_file": "c1.jpg", "patient_id": "pat-1", "decided_at": None, "photo_stats": {}}
     assert store.get_case("nope") is None
     with pytest.raises(ValueError):
         add(store, "c1")
+
+
+def test_photo_stats_are_kept_for_drift_monitoring(store):
+    stats = {"brightness": 141.2, "contrast": 24.5, "sharpness": 80.1, "width": 1200.0, "height": 900.0}
+    add(store, "c1", stats=stats)
+    assert store.get_case("c1")["photo_stats"] == stats
+    assert store.open_case_records()[0]["photo_stats"] == stats
+
+
+def test_case_records_since_includes_closed_cases_oldest_first(store):
+    add(store, "old", minutes=-60 * 24 * 40)            # 40 days before NOW: outside a 30-day window
+    add(store, "late", minutes=10)
+    add(store, "early", minutes=5)
+    store.decide("early", "urgent", now=NOW + timedelta(hours=1))
+    found = store.case_records_since(NOW - timedelta(days=30))
+    assert [c["case_id"] for c in found] == ["early", "late"]
+    assert found[0]["status"] == "closed" and found[0]["decided_at"] is not None
 
 
 def test_open_cases_come_oldest_first(store):

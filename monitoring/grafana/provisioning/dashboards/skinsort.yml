@@ -1,0 +1,13 @@
+# Load every dashboard JSON in monitoring/grafana/dashboards (mounted at /etc/grafana/dashboards).
+# Edit the JSON files, not the dashboards in the UI: provisioned dashboards cannot be saved from Grafana.
+apiVersion: 1
+
+providers:
+  - name: skinsort
+    folder: SkinSort
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 30     # picks up edits to the JSON files without a restart
+    options:
+      path: /etc/grafana/dashboards

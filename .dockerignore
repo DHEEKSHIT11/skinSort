@@ -16,6 +16,12 @@ mlflow.db
 Data-Pipeline/data
 Data-Pipeline/logs
 Data-Pipeline/reference
+# not part of any image: the Flutter app (several GB of build files), the local DVC cache
+# (a copy of the data) and the local monitoring config
+mobile
+.dvc/cache
+.dvc/tmp
+monitoring
 *.pt
 !models/triage_model/**/*.pt
 .env

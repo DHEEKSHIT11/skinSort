@@ -1,0 +1,39 @@
+# Prometheus for the local stack (docker-compose.yml). After editing this file or the rules:
+#   curl -X POST localhost:9090/-/reload
+# There is no Alertmanager locally: firing alerts show at localhost:9090/alerts and on the Grafana dashboard.
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    environment: local
+
+rule_files:
+  - alert_rules.yml               # same folder as this file
+
+scrape_configs:
+  # The API's own numbers: cases, who scored them, the open queue, decisions (docs/queue_metrics.md).
+  - job_name: skinsort-api
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["api:8080"]
+
+  # Is the model loaded? The blackbox exporter fetches /health and succeeds (probe_success = 1)
+  # only if the body says "model_loaded": true (module model_loaded in monitoring/blackbox/blackbox.yml).
+  - job_name: skinsort-model
+    metrics_path: /probe
+    params:
+      module: [model_loaded]
+    static_configs:
+      - targets: ["http://api:8080/health"]
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target      # the URL the exporter should fetch
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox:9115        # Prometheus asks the exporter, not the API
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

@@ -18,17 +18,19 @@ probability or a place in the queue. The app must not try to show one.
 
 ## 1. Signing in (Firebase Authentication)
 
-The app signs users in with Firebase Auth (email and password), using the `firebase_auth`
-package. It then sends the user's ID token on every request that needs a signed-in user:
+The Flutter app (`mobile/`) signs users in with Firebase Auth (email and password) through
+Firebase's REST API, like the website: `accounts:signUp` / `accounts:signInWithPassword`, and
+`securetoken.googleapis.com/v1/token` to refresh. It needs only the project's web API key (no
+`firebase_auth` package or native config). It then sends the user's ID token on every request
+that needs a signed-in user:
 
 ```
 Authorization: Bearer <idToken>
 ```
 
-- Get the token with `await user.getIdToken()`. Firebase refreshes it automatically; it lasts one hour.
-- If a request returns **401**, call `getIdToken(true)` and retry once. If it fails again, sign the user out.
+- The ID token lasts one hour; refresh it with the refresh token before it runs out.
+- If a request returns **401**, refresh the token and retry once. If it fails again, sign the user out.
 - **503** on a sign-in route means the server can't check sign-ins right now (or isn't set up for them). Show "try again shortly".
-- Set the app up with `flutterfire configure --project=skinsort-512623`.
 
 **The website does the same.** `/account` (sign in, create account, reset password) and
 `/my-cases` use `src/serving/web/patient-auth.js`, which signs in with Firebase's REST API, keeps

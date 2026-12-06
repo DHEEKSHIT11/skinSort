@@ -1,0 +1,13 @@
+# Blackbox exporter modules for the local stack (docker-compose.yml, scraped by Prometheus job skinsort-model).
+modules:
+  # GET /health always returns 200 while the app runs; the probe passes only when the model is loaded:
+  #   {"status": "ok", "model_loaded": true, "model": {...}}
+  model_loaded:
+    prober: http
+    timeout: 5s
+    http:
+      method: GET
+      preferred_ip_protocol: ip4
+      valid_status_codes: [200]
+      fail_if_body_not_matches_regexp:
+        - '"model_loaded":\s*true'
